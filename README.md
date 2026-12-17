@@ -165,4 +165,5 @@ npx tailwindcss -c tailwind.config.js -i input.css -o app/static/css/app.css --m
 - [x] Фаза 2: ридер EPUB (epub.js) + PDF в браузере, «продолжить чтение»
 - [x] Фаза 3: пользователи и роли (admin/user/guest), сессии, CSRF, админка пользователей
 - [x] Фаза 4: админка — загрузка книг, редактирование метаданных, полки
-- [ ] Фаза 5: OPDS, конвертация через ebook-convert, синхронизация с Kobo
+- [x] Фаза 5: OPDS-каталог (Basic auth), конвертация EPUB/PDF через ebook-convert
+- [ ] Фаза 6: синхронизация с Kobo, HTTPS/reverse proxy, бэкапы, тесты, CI
