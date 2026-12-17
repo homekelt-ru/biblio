@@ -15,7 +15,7 @@ REPO_URL="https://github.com/homekelt-ru/biblio.git"
 TARBALL_URL="https://github.com/homekelt-ru/biblio/archive/refs/heads/main.tar.gz"
 APP_NAME="Biblio"
 
-INSTALL_DIR="/opt/biblio"
+INSTALL_DIR="/opt/calibre"
 LIBRARY_DIR="/var/calibre"
 PORT="8084"
 ASSUME_YES=0
@@ -38,7 +38,7 @@ Biblio — установка в один файл
 Опции:
   -l, --library PATH   Папка библиотеки Calibre (где лежит metadata.db)   [по умолчанию: /var/calibre]
   -p, --port PORT      Порт веб-интерфейса                                 [по умолчанию: 8084]
-  -d, --dir PATH       Куда установить приложение                          [по умолчанию: /opt/biblio]
+  -d, --dir PATH       Куда установить приложение                          [по умолчанию: /opt/calibre]
   -y, --yes            Без интерактивных вопросов
   -h, --help           Показать эту справку
 

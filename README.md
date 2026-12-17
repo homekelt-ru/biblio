@@ -36,7 +36,7 @@ sudo bash install.sh --library /var/calibre --port 8084
 |---|---|---|
 | `-l, --library PATH` | Папка библиотеки Calibre (где лежит `metadata.db`) | `/var/calibre` |
 | `-p, --port PORT` | Порт веб-интерфейса | `8084` |
-| `-d, --dir PATH` | Папка установки приложения | `/opt/biblio` |
+| `-d, --dir PATH` | Папка установки приложения | `/opt/calibre` |
 | `-y, --yes` | Без интерактивных вопросов | — |
 | `-h, --help` | Справка | — |
 
