@@ -128,7 +128,8 @@ def render(request: Request, name: str, active: str = "", **ctx):
             set_csrf_cookie = True
     ctx.update(request=request, app_name=APP_NAME, nav=nav_for(user), active=active,
                FORMAT_COLORS=FORMAT_COLORS, user=user, csrf=csrf,
-               registration_enabled=auth.registration_enabled())
+               registration_enabled=auth.registration_enabled(),
+               public_access=auth.public_access())
     resp = templates.TemplateResponse(request, name, ctx)
     if set_csrf_cookie:
         resp.set_cookie(auth.CSRF_COOKIE, csrf, httponly=True, samesite="lax",
@@ -349,13 +350,15 @@ def admin_user_delete(request: Request, user_id: int, csrf: str = Form("")):
 
 
 @app.post("/admin/settings")
-def admin_settings(request: Request, csrf: str = Form(""), registration_enabled: str = Form("")):
+def admin_settings(request: Request, csrf: str = Form(""), registration_enabled: str = Form(""),
+                   public_access: str = Form("")):
     user, resp = require_admin(request)
     if resp:
         return resp
     if not check_csrf(request, user, csrf):
         return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
     auth.set_setting("registration_enabled", "1" if registration_enabled == "1" else "0")
+    auth.set_setting("public_access", "1" if public_access == "1" else "0")
     return _admin_redirect(msg="Настройки сохранены.")
 
 
@@ -409,9 +412,10 @@ def book_page(request: Request, book_id: int, msg: str = ""):
     if user and user["role"] == "admin" and book["formats"] and library_write.ebook_convert_bin():
         have = {f["format"] for f in book["formats"]}
         convert_targets = [t for t in ("EPUB", "PDF") if t not in have]
+    can_read = bool(user) or auth.public_access()
     return render(request, "book.html", book=book, msg=msg or None,
                   my_shelves=my_shelves, book_shelf_ids=book_shelf_ids,
-                  convert_targets=convert_targets)
+                  convert_targets=convert_targets, can_read=can_read)
 
 
 # ---------- загрузка книги и редактирование метаданных (админ) ----------
@@ -607,7 +611,7 @@ MEDIA_TYPES = {
 def read_page(request: Request, book_id: int, fmt: str = ""):
     """Страница чтения: EPUB через epub.js, PDF через встроенный viewer. Только для вошедших."""
     user = current_user(request)
-    if not user:
+    if not user and not auth.public_access():
         return unauth(request)
     book = calibre_db.get_book(book_id)
     if not book:
@@ -625,7 +629,7 @@ def read_page(request: Request, book_id: int, fmt: str = ""):
 def file_inline(request: Request, book_id: int, fmt: str):
     """Файл книги inline (для ридера и iframe), без скачивания. Только для вошедших."""
     user = current_user(request)
-    if not user:
+    if not user and not auth.public_access():
         return unauth(request)
     p = calibre_db.format_info(book_id, fmt)
     if not p:
@@ -644,7 +648,7 @@ def cover(book_id: int):
 @app.get("/download/{book_id}/{fmt}")
 def download(request: Request, book_id: int, fmt: str):
     user = current_user(request)
-    if not user:
+    if not user and not auth.public_access():
         return unauth(request)
     p = calibre_db.format_info(book_id, fmt)
     if not p:

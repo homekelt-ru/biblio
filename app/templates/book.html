@@ -75,7 +75,7 @@
       {% endif %}
     </dl>
 
-    {% if not user %}
+    {% if not can_read %}
     <div class="mt-7 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-300">
       <span>Войдите, чтобы читать и скачивать книги.</span>
       <a href="/login?next={{ ('/book/' ~ book.id)|urlencode }}"
@@ -83,7 +83,7 @@
     </div>
     {% endif %}
 
-    {% if user and book.formats %}
+    {% if can_read and book.formats %}
     <div class="mt-7 flex flex-wrap gap-2">
       {% for f in book.formats if f.format in ('EPUB', 'PDF') %}
       <a href="/read/{{ book.id }}?fmt={{ f.format }}"
@@ -115,7 +115,7 @@
     </div>
     {% endif %}
 
-    {% if user and book.formats %}
+    {% if can_read and book.formats %}
     <section class="mt-8" aria-labelledby="formats-title">
       <h2 id="formats-title" class="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">Форматы</h2>
       <ul class="space-y-2">

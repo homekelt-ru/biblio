@@ -259,6 +259,27 @@ def test_convert_button_hidden_without_calibre(app_client):
     assert "Конвертировать в" not in c.get("/book/2").text
 
 
+def test_public_access_setting(app_client):
+    c = app_client
+    assert c.get("/read/1").status_code == 303
+    assert "Войдите, чтобы читать" in c.get("/book/1").text
+
+    c.login("admin", "admin123")
+    token = c.csrf("/admin")
+    r = c.post("/admin/settings", data={"public_access": "1", "csrf": token})
+    assert r.status_code == 303
+
+    guest = c.new_client()
+    assert guest.get("/read/1").status_code == 200
+    assert guest.get("/file/1/EPUB").status_code == 200
+    assert guest.get("/download/1/EPUB").status_code == 200
+    page = guest.get("/book/1").text
+    assert "Читать EPUB" in page and "Войдите, чтобы читать" not in page
+
+    c.post("/admin/settings", data={"csrf": token})
+    assert guest.get("/read/1").status_code == 303
+
+
 def test_https_cookie_secure_behind_proxy(app_client):
     c = app_client
     r = c.post("/login", data={"username": "admin", "password": "admin123",

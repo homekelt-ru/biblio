@@ -104,6 +104,7 @@ def init_db():
             print("Biblio: создан пользователь admin / admin123 — обязательно смените пароль!",
                   flush=True)
         con.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('registration_enabled', '0')")
+        con.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('public_access', '0')")
 
 
 # ---------- пользователи ----------
@@ -226,6 +227,11 @@ def set_setting(key: str, value: str):
 
 def registration_enabled() -> bool:
     return get_setting("registration_enabled", "0") == "1"
+
+
+def public_access() -> bool:
+    """Открытый доступ: чтение и скачивание без входа (локальная библиотека)."""
+    return get_setting("public_access", "0") == "1"
 
 
 # ---------- полки (личные коллекции книг) ----------
