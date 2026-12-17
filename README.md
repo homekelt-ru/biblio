@@ -14,7 +14,38 @@
 - Обложки с кэшированием, плейсхолдер при отсутствии обложки
 - Адаптивная современная тёмная тема
 
-## Быстрый старт (Docker)
+## Установка одним файлом
+
+На сервере (sudo; Docker установщик поставит сам, если его нет):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/homekelt-ru/biblio/main/install.sh \
+  | sudo bash -s -- --library /var/calibre
+```
+
+Или скачать скрипт и запустить:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/homekelt-ru/biblio/main/install.sh
+sudo bash install.sh --library /var/calibre --port 8084
+```
+
+Опции:
+
+| Флаг | Что делает | По умолчанию |
+|---|---|---|
+| `-l, --library PATH` | Папка библиотеки Calibre (где лежит `metadata.db`) | `/var/calibre` |
+| `-p, --port PORT` | Порт веб-интерфейса | `8084` |
+| `-d, --dir PATH` | Папка установки приложения | `/opt/biblio` |
+| `-y, --yes` | Без интерактивных вопросов | — |
+| `-h, --help` | Справка | — |
+
+Что делает скрипт: проверяет папку библиотеки → ставит Docker, если его нет →
+клонирует/обновляет репозиторий → пишет `docker-compose.yml` с вашим путём и портом →
+`docker compose up -d --build` → ждёт `/health` → печатает адрес.
+Повторный запуск скрипта обновляет установку (`git pull` + пересборка).
+
+## Быстрый старт вручную (Docker)
 
 1. Скопируйте папку `calibre-lite` на сервер.
 2. В `docker-compose.yml` укажите путь к своей библиотеке Calibre
