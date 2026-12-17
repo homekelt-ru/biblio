@@ -66,6 +66,31 @@ sudo bash install.sh --library /var/calibre --port 8084
 
 Порт 8084 выбран, чтобы не конфликтовать с существующим Calibre-Web на 8083.
 
+## Импорт папок с книгами (когда нет metadata.db / книга не в базе)
+
+Если книги лежат в корне библиотеки папками (как `Автор/Название (ID)/файл.epub`),
+но в `metadata.db` их нет — их можно зарегистрировать скриптом
+`tools/import_folders.py`. Если `metadata.db` вообще отсутствует, он создаётся
+из шаблона `tools/empty_metadata.db` (пустая библиотека Calibre).
+
+```bash
+# посмотреть, что будет добавлено (ничего не меняет)
+docker run --rm -v /var/calibre:/books -v /opt/calibre:/app:ro python:3.12-slim \
+  python3 /app/tools/import_folders.py --library /books --dry-run
+
+# добавить
+docker run --rm -v /var/calibre:/books -v /opt/calibre:/app:ro python:3.12-slim \
+  python3 /app/tools/import_folders.py --library /books
+
+# или конкретную папку
+docker run --rm -v /var/calibre:/books -v /opt/calibre:/app:ro python:3.12-slim \
+  python3 /app/tools/import_folders.py --library /books --book-dir "Автор/Книга (187)"
+```
+
+Скрипт берёт автора из родительской папки, название — из имени папки (суффикс
+` (ID)` обрезается), форматы — из файлов внутри, обложку — из `cover.jpg/png`.
+Существующие записи не изменяются, файлы не перемещаются.
+
 ## Переменные окружения
 
 | Переменная   | По умолчанию | Что делает                          |
