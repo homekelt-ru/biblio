@@ -1,11 +1,12 @@
-<a href="/book/{{ b.id }}" class="group block">
+<a href="/book/{{ b.id }}"
+   class="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950">
   <div class="relative aspect-[2/3] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-lg
-              transition duration-300 group-hover:border-violet-500/50 group-hover:shadow-violet-500/20">
+              transition duration-300 group-hover:-translate-y-0.5 group-hover:border-brand-500/50 group-hover:shadow-brand-500/20">
     <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900 p-3 text-center">
       <span class="line-clamp-4 text-sm text-zinc-500">{{ b.title }}</span>
     </div>
     {% if b.has_cover %}
-    <img src="/cover/{{ b.id }}" alt="{{ b.title }}" loading="lazy" onerror="this.remove()"
+    <img src="/cover/{{ b.id }}" alt="" loading="lazy" onerror="this.remove()"
          class="relative h-full w-full object-cover transition duration-300 group-hover:scale-105">
     {% endif %}
   </div>

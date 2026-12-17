@@ -6,4 +6,14 @@
   html {
     color-scheme: dark;
   }
+
+  :focus-visible {
+    outline: 2px solid theme("colors.brand.400");
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: theme("colors.brand.600");
+    color: #fff;
+  }
 }

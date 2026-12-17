@@ -114,6 +114,15 @@ def tags_page(request: Request):
     return render(request, "tags.html", active="/tags", tags=calibre_db.list_tags())
 
 
+@app.get("/tags/{tag_id}")
+def tag_detail(request: Request, tag_id: int):
+    tag = calibre_db.get_tag(tag_id)
+    if not tag:
+        raise HTTPException(status_code=404, detail="Тег не найден")
+    return render(request, "tags_detail.html", active="/tags", tag=tag,
+                  books=calibre_db.books_by_tag(tag_id))
+
+
 MEDIA_TYPES = {
     "EPUB": "application/epub+zip",
     "PDF": "application/pdf",

@@ -82,9 +82,9 @@ def get_book(book_id):
             "SELECT s.id, s.name, b.series_index FROM books_series_link bsl "
             "JOIN series s ON s.id = bsl.series JOIN books b ON b.id = bsl.book "
             "WHERE bsl.book = ?", (book_id,))]
-        book["tags"] = [r["name"] for r in con.execute(
-            "SELECT t.name FROM books_tags_link bl JOIN tags t ON t.id = bl.tag "
-            "WHERE bl.book = ?", (book_id,))]
+        book["tags"] = [dict(r) for r in con.execute(
+            "SELECT t.id, t.name FROM books_tags_link bl JOIN tags t ON t.id = bl.tag "
+            "WHERE bl.book = ? ORDER BY t.name", (book_id,))]
         c = con.execute("SELECT text FROM comments WHERE book = ?", (book_id,)).fetchone()
         book["description"] = c["text"] if c else ""
         p = con.execute(
@@ -160,6 +160,12 @@ def list_tags():
             "JOIN books_tags_link bl ON bl.tag = t.id "
             "GROUP BY t.id ORDER BY cnt DESC").fetchall()
     return [dict(r) for r in rows]
+
+
+def get_tag(tag_id):
+    with connect() as con:
+        row = con.execute("SELECT id, name FROM tags WHERE id = ?", (tag_id,)).fetchone()
+    return dict(row) if row else None
 
 
 def books_by_tag(tag_id):

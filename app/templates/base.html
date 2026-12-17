@@ -7,33 +7,48 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
-  <header class="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
-    <div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
+<body class="flex min-h-screen flex-col bg-zinc-950 text-zinc-100 antialiased">
+  <a href="#content"
+     class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-sm focus:text-white">
+    Перейти к содержимому
+  </a>
+
+  <header class="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:h-14 sm:flex-nowrap sm:py-0">
       <a href="/" class="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight">
-        <span class="text-2xl">📚</span>
-        <span class="bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent">{{ app_name }}</span>
+        <span class="text-2xl" aria-hidden="true">📚</span>
+        <span class="bg-gradient-to-r from-brand-400 to-cyan-400 bg-clip-text text-transparent">{{ app_name }}</span>
       </a>
-      <nav class="flex items-center gap-1 overflow-x-auto text-sm text-zinc-400">
+
+      <nav aria-label="Основная навигация"
+           class="order-3 -mx-1 flex w-full items-center gap-1 overflow-x-auto text-sm text-zinc-400 sm:order-none sm:mx-0 sm:w-auto">
         {% for label, url in nav %}
-        <a href="{{ url }}"
+        <a href="{{ url }}"{% if url == active %} aria-current="page"{% endif %}
            class="whitespace-nowrap rounded-lg px-3 py-1.5 transition hover:bg-zinc-800/70 hover:text-zinc-100
-                  {% if url == active %}bg-zinc-800 text-zinc-100{% endif %}">{{ label }}</a>
+                  {% if url == active %}bg-zinc-800 font-medium text-zinc-100{% endif %}">{{ label }}</a>
         {% endfor %}
       </nav>
-      <form action="/search" class="ml-auto hidden items-center sm:flex">
-        <input name="q" value="{{ q or '' }}" placeholder="Поиск…" autocomplete="off"
-               class="w-44 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-sm
-                      placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-violet-500/60 lg:w-64">
+
+      <form action="/search" role="search" class="ml-auto flex items-center">
+        <label for="header-q" class="sr-only">Поиск по библиотеке</label>
+        <div class="relative">
+          <svg class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+               viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path stroke-linecap="round" d="m21 21-4.3-4.3"/>
+          </svg>
+          <input id="header-q" name="q" type="search" value="{{ q or '' }}" placeholder="Поиск…" autocomplete="off"
+                 class="w-32 rounded-lg border border-zinc-800 bg-zinc-900 py-1.5 pl-8 pr-3 text-sm placeholder-zinc-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 sm:w-44 lg:w-64">
+        </div>
       </form>
     </div>
   </header>
 
-  <main class="mx-auto max-w-7xl px-4 py-8">
+  <main id="content" class="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="border-t border-zinc-800/80 py-6 text-center text-xs text-zinc-600">
+  <footer class="mt-8 border-t border-zinc-800/80 py-6 text-center text-xs text-zinc-600">
     {{ app_name }} · ваша библиотека Calibre в браузере
   </footer>
   <script src="/static/js/home.js" defer></script>

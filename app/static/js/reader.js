@@ -70,6 +70,8 @@
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       data = await resp.arrayBuffer();
     } catch (e) {
+      var loading = $("loading");
+      if (loading) loading.remove();
       var v = $("viewer");
       if (v) v.innerHTML =
         '<div class="flex h-full items-center justify-center p-6 text-center text-sm text-zinc-400">' +
@@ -90,6 +92,8 @@
 
     await book.ready;
     rendition.themes.fontSize(FONT_STEPS[fontIdx]);
+    var spinner = $("loading");
+    if (spinner) spinner.remove();
 
     book.loaded.navigation.then(function (nav) {
       var box = $("tocContent");

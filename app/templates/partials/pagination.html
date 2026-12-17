@@ -1,13 +1,17 @@
 {% if page > 1 or has_more %}
-<nav class="mt-10 flex items-center justify-center gap-4 text-sm">
+<nav aria-label="Страницы" class="mt-10 flex items-center justify-center gap-4 text-sm">
   {% if page > 1 %}
-  <a href="?page={{ page - 1 }}{% if q is defined and q %}&q={{ q }}{% endif %}"
-     class="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-zinc-300 transition hover:border-violet-500/50">← Назад</a>
+  <a rel="prev" href="?page={{ page - 1 }}{% if q is defined and q %}&q={{ q|urlencode }}{% endif %}"
+     class="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-zinc-300 transition hover:border-brand-500/50 hover:text-white">← Назад</a>
+  {% else %}
+  <span aria-disabled="true" class="cursor-not-allowed rounded-lg border border-zinc-900 px-4 py-2 text-zinc-700">← Назад</span>
   {% endif %}
-  <span class="text-zinc-500">стр. {{ page }}</span>
+  <span class="text-zinc-500" aria-current="page">стр. {{ page }}</span>
   {% if has_more %}
-  <a href="?page={{ page + 1 }}{% if q is defined and q %}&q={{ q }}{% endif %}"
-     class="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-zinc-300 transition hover:border-violet-500/50">Вперёд →</a>
+  <a rel="next" href="?page={{ page + 1 }}{% if q is defined and q %}&q={{ q|urlencode }}{% endif %}"
+     class="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-zinc-300 transition hover:border-brand-500/50 hover:text-white">Вперёд →</a>
+  {% else %}
+  <span aria-disabled="true" class="cursor-not-allowed rounded-lg border border-zinc-900 px-4 py-2 text-zinc-700">Вперёд →</span>
   {% endif %}
 </nav>
 {% endif %}

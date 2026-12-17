@@ -8,58 +8,67 @@
 </head>
 <body class="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100 antialiased">
 
-  <header class="flex h-12 shrink-0 items-center gap-3 border-b border-zinc-800 bg-zinc-950/90 px-3 sm:px-4">
+  <header class="flex h-12 shrink-0 items-center gap-2 border-b border-zinc-800 bg-zinc-950/90 px-3 sm:gap-3 sm:px-4">
     <a href="/book/{{ book.id }}"
-       class="shrink-0 rounded-lg px-2 py-1 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">← К книге</a>
+       class="inline-flex h-9 shrink-0 items-center rounded-lg px-2 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">
+      <span aria-hidden="true" class="mr-1">←</span> К книге
+    </a>
     <div class="min-w-0 truncate text-sm font-medium">{{ book.title }}</div>
 
     <div class="ml-auto flex shrink-0 items-center gap-1.5">
       {% if formats|length > 1 %}
-      <div class="mr-2 flex items-center gap-1">
+      <div class="mr-2 flex items-center gap-1" role="group" aria-label="Формат книги">
         {% for f in formats %}
-        <a href="/read/{{ book.id }}?fmt={{ f }}"
+        <a href="/read/{{ book.id }}?fmt={{ f }}"{% if f == fmt %} aria-current="true"{% endif %}
            class="rounded-md px-2 py-1 text-xs font-semibold transition
-                  {% if f == fmt %}bg-violet-600 text-white{% else %}bg-zinc-800 text-zinc-400 hover:text-zinc-200{% endif %}">{{ f }}</a>
+                  {% if f == fmt %}bg-brand-600 text-white{% else %}bg-zinc-800 text-zinc-400 hover:text-zinc-200{% endif %}">{{ f }}</a>
         {% endfor %}
       </div>
       {% endif %}
 
       {% if fmt == 'EPUB' %}
-      <button id="tocBtn" title="Оглавление"
-              class="rounded-lg px-2 py-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">☰</button>
-      <select id="themeSel" title="Тема"
-              class="rounded-lg border border-zinc-800 bg-zinc-900 px-1.5 py-1 text-xs text-zinc-300">
+      <button id="tocBtn" type="button" aria-label="Оглавление" title="Оглавление"
+              class="grid h-9 w-9 place-items-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:h-8 sm:w-8">☰</button>
+      <label for="themeSel" class="sr-only">Тема чтения</label>
+      <select id="themeSel"
+              class="h-9 rounded-lg border border-zinc-800 bg-zinc-900 px-1.5 text-xs text-zinc-300 transition focus:border-brand-500 sm:h-8">
         <option value="dark">Тёмная</option>
         <option value="sepia">Сепия</option>
         <option value="light">Светлая</option>
       </select>
-      <button id="fontMinus" title="Меньше шрифт"
-              class="rounded-lg px-2 py-1 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">A−</button>
-      <button id="fontPlus" title="Больше шрифт"
-              class="rounded-lg px-2 py-1 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">A+</button>
-      <span id="progress" class="w-9 text-right text-xs text-zinc-500"></span>
+      <button id="fontMinus" type="button" aria-label="Уменьшить шрифт" title="Меньше шрифт"
+              class="grid h-9 w-9 place-items-center rounded-lg text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:h-8 sm:w-8">A−</button>
+      <button id="fontPlus" type="button" aria-label="Увеличить шрифт" title="Больше шрифт"
+              class="grid h-9 w-9 place-items-center rounded-lg text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:h-8 sm:w-8">A+</button>
+      <span id="progress" class="w-9 text-right text-xs text-zinc-500" aria-live="polite"></span>
       {% endif %}
     </div>
   </header>
 
   <div class="relative min-h-0 flex-1">
     {% if fmt == 'PDF' %}
-      <iframe src="/file/{{ book.id }}/PDF" class="h-full w-full" title="PDF"></iframe>
+      <iframe src="/file/{{ book.id }}/PDF" class="h-full w-full" title="PDF — {{ book.title }}"></iframe>
     {% elif fmt == 'EPUB' %}
       <div id="viewer" class="h-full w-full"></div>
-      <button id="zonePrev" class="absolute left-0 top-0 z-10 h-full w-1/4 outline-none" aria-label="Предыдущая страница"></button>
-      <button id="zoneNext" class="absolute right-0 top-0 z-10 h-full w-1/4 outline-none" aria-label="Следующая страница"></button>
-      <aside id="toc"
+      <div id="loading" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div class="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/95 px-4 py-3 text-sm text-zinc-400 shadow-2xl">
+          <span class="h-4 w-4 animate-spin rounded-full border-2 border-zinc-700 border-t-brand-400" aria-hidden="true"></span>
+          Загрузка книги…
+        </div>
+      </div>
+      <button id="zonePrev" type="button" class="absolute left-0 top-0 z-10 h-full w-1/4 outline-none" aria-label="Предыдущая страница"></button>
+      <button id="zoneNext" type="button" class="absolute right-0 top-0 z-10 h-full w-1/4 outline-none" aria-label="Следующая страница"></button>
+      <aside id="toc" aria-label="Оглавление"
              class="absolute left-0 top-0 z-20 h-full w-72 max-w-[80%] -translate-x-full overflow-y-auto border-r border-zinc-800 bg-zinc-950/95 p-3 backdrop-blur transition-transform">
         <div class="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">Оглавление</div>
         <nav id="tocContent"></nav>
       </aside>
     {% else %}
       <div class="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <div class="text-5xl">📥</div>
+        <div class="text-5xl" aria-hidden="true">📥</div>
         <p class="text-zinc-400">Для формата {{ fmt }} нет браузерного ридера.</p>
         <a href="/download/{{ book.id }}/{{ fmt }}"
-           class="rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-500">
+           class="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-500">
           Скачать {{ fmt }}
         </a>
         <p class="max-w-md text-xs text-zinc-600">В Фазе 5 добавим конвертацию в EPUB/PDF — тогда такие книги тоже станут читаемыми.</p>

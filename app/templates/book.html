@@ -1,93 +1,123 @@
 {% extends "base.html" %}
 {% block title %}{{ book.title }} · {{ app_name }}{% endblock %}
 {% block content %}
-<div class="flex flex-col gap-8 md:flex-row">
-  <div class="shrink-0 md:w-64">
-    <div class="relative aspect-[2/3] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
-      <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900 p-6 text-center">
-        <span class="text-zinc-500">{{ book.title }}</span>
+<nav aria-label="Хлебные крошки" class="mb-5 text-sm text-zinc-500">
+  <a href="/" class="transition hover:text-zinc-300">Главная</a>
+  <span class="mx-1.5 text-zinc-700" aria-hidden="true">/</span>
+  {% if book.authors %}
+  <a href="/authors/{{ book.authors[0].id }}" class="transition hover:text-zinc-300">{{ book.authors[0].name }}</a>
+  <span class="mx-1.5 text-zinc-700" aria-hidden="true">/</span>
+  {% endif %}
+  <span class="text-zinc-400" aria-current="page">{{ book.title }}</span>
+</nav>
+
+<div class="flex flex-col gap-8 md:flex-row md:gap-10">
+  <div class="mx-auto w-48 shrink-0 sm:w-56 md:mx-0 md:w-64">
+    <div class="relative">
+      <div aria-hidden="true" class="absolute -inset-3 rounded-3xl bg-brand-600/20 blur-2xl"></div>
+      <div class="relative aspect-[2/3] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+        <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900 p-6 text-center">
+          <span class="text-zinc-500">{{ book.title }}</span>
+        </div>
+        {% if book.has_cover %}
+        <img src="/cover/{{ book.id }}" alt="Обложка книги «{{ book.title }}»" onerror="this.remove()"
+             class="relative h-full w-full object-cover">
+        {% endif %}
       </div>
-      {% if book.has_cover %}
-      <img src="/cover/{{ book.id }}" alt="{{ book.title }}" onerror="this.remove()" class="relative h-full w-full object-cover">
-      {% endif %}
     </div>
   </div>
 
   <div class="min-w-0 flex-1">
-    <h1 class="text-3xl font-bold tracking-tight">{{ book.title }}</h1>
+    <h1 class="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{{ book.title }}</h1>
 
-    <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
       {% for a in book.authors %}
-      <a href="/authors/{{ a.id }}" class="font-medium text-violet-400 hover:underline">{{ a.name }}</a>
-      {% if not loop.last %}<span class="text-zinc-600">·</span>{% endif %}
+      <a href="/authors/{{ a.id }}" class="font-medium text-brand-400 transition hover:text-brand-300 hover:underline">{{ a.name }}</a>
+      {% if not loop.last %}<span class="text-zinc-600" aria-hidden="true">·</span>{% endif %}
       {% endfor %}
     </div>
 
     <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
       {% for s in book.series %}
       <a href="/series/{{ s.id }}"
-         class="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-violet-300 hover:bg-violet-500/20">
-        {{ s.name }} №{{ s.series_index }}
+         class="rounded-full border border-brand-500/30 bg-brand-500/10 px-3 py-1 font-medium text-brand-300 transition hover:bg-brand-500/20">
+        {{ s.name }}{% if s.series_index %} №{{ '%g'|format(s.series_index) }}{% endif %}
       </a>
       {% endfor %}
       {% for t in book.tags %}
-      <span class="rounded-full bg-zinc-800 px-3 py-1 text-zinc-400">{{ t }}</span>
+      <a href="/tags/{{ t.id }}"
+         class="rounded-full bg-zinc-800 px-3 py-1 text-zinc-400 transition hover:bg-zinc-700 hover:text-zinc-200">#{{ t.name }}</a>
       {% endfor %}
       {% if book.rating %}
-      <span class="text-amber-400" title="Оценка {{ book.rating }}">
-        ★ {{ '%.1f'|format(book.rating) }}
+      {% set rating = book.rating %}
+      {% set full = rating|round(0, 'floor')|int %}
+      {% set half = (rating - full) >= 0.5 %}
+      <span class="flex items-center gap-1 text-amber-400" aria-label="Оценка {{ '%.1f'|format(rating) }} из 5">
+        <span aria-hidden="true">{% for i in range(5) %}{% if i < full or (i == full and half) %}★{% else %}☆{% endif %}{% endfor %}</span>
+        <span class="text-xs text-zinc-500">{{ '%.1f'|format(rating) }}</span>
       </span>
       {% endif %}
     </div>
 
-    <dl class="mt-5 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-      {% if book.publisher %}<div><dt class="text-zinc-500">Издатель</dt><dd class="text-zinc-300">{{ book.publisher }}</dd></div>{% endif %}
-      {% if book.language %}<div><dt class="text-zinc-500">Язык</dt><dd class="text-zinc-300">{{ book.language }}</dd></div>{% endif %}
-      {% if book.pubdate %}<div><dt class="text-zinc-500">Год</dt><dd class="text-zinc-300">{{ book.pubdate[:4] }}</dd></div>{% endif %}
+    <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+      {% if book.publisher %}
+      <div><dt class="text-xs uppercase tracking-wider text-zinc-500">Издатель</dt><dd class="mt-0.5 text-zinc-200">{{ book.publisher }}</dd></div>
+      {% endif %}
+      {% if book.language %}
+      <div><dt class="text-xs uppercase tracking-wider text-zinc-500">Язык</dt><dd class="mt-0.5 text-zinc-200">{{ book.language }}</dd></div>
+      {% endif %}
+      {% if book.pubdate %}
+      <div><dt class="text-xs uppercase tracking-wider text-zinc-500">Год</dt><dd class="mt-0.5 text-zinc-200">{{ book.pubdate[:4] }}</dd></div>
+      {% endif %}
     </dl>
 
     {% if book.formats %}
-    <div class="mt-6 flex flex-wrap gap-2">
-      {% for f in book.formats %}
-        {% if f.format in ('EPUB', 'PDF') %}
-        <a href="/read/{{ book.id }}?fmt={{ f.format }}"
-           class="rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-500">
-          ▶ Читать {{ f.format }}
-        </a>
-        {% endif %}
+    <div class="mt-7 flex flex-wrap gap-2">
+      {% for f in book.formats if f.format in ('EPUB', 'PDF') %}
+      <a href="/read/{{ book.id }}?fmt={{ f.format }}"
+         class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition
+                {% if loop.first %}bg-brand-600 text-white hover:bg-brand-500{% else %}border border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-brand-500/60 hover:text-white{% endif %}">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        Читать {{ f.format }}
+      </a>
       {% endfor %}
     </div>
     {% endif %}
 
     {% if book.formats %}
-    <section class="mt-8">
-      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500">Форматы</h2>
-      <div class="space-y-2">
+    <section class="mt-8" aria-labelledby="formats-title">
+      <h2 id="formats-title" class="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">Форматы</h2>
+      <ul class="space-y-2">
         {% for f in book.formats %}
-        <a href="/download/{{ book.id }}/{{ f.format }}"
-           class="group flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5
-                  transition hover:border-violet-500/50 hover:bg-zinc-900">
-          <span class="flex min-w-0 items-center gap-3">
-            <span class="shrink-0 rounded-md px-2 py-0.5 text-xs font-bold {{ FORMAT_COLORS.get(f.format, 'bg-zinc-500/15 text-zinc-400') }}">
-              {{ f.format }}
+        <li>
+          <a href="/download/{{ book.id }}/{{ f.format }}"
+             class="group flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5
+                    transition hover:border-brand-500/50 hover:bg-zinc-900">
+            <span class="flex min-w-0 items-center gap-3">
+              <span class="shrink-0 rounded-md px-2 py-0.5 text-xs font-bold {{ FORMAT_COLORS.get(f.format, 'bg-zinc-500/15 text-zinc-400') }}">
+                {{ f.format }}
+              </span>
+              <span class="truncate text-sm text-zinc-300">{{ f.name }}</span>
             </span>
-            <span class="truncate text-sm text-zinc-300">{{ f.name }}</span>
-          </span>
-          <span class="ml-3 shrink-0 text-xs text-zinc-500 group-hover:text-violet-400">
-            {{ f.uncompressed_size|filesize }} ↓
-          </span>
-        </a>
+            <span class="ml-3 shrink-0 text-xs text-zinc-500 group-hover:text-brand-400">
+              {{ f.uncompressed_size|filesize }} <span aria-hidden="true">↓</span><span class="sr-only">скачать</span>
+            </span>
+          </a>
+        </li>
         {% endfor %}
-      </div>
+      </ul>
       <p class="mt-3 text-xs text-zinc-600">EPUB и PDF открываются в браузере по кнопкам «Читать» выше; остальные форматы — для скачивания.</p>
     </section>
     {% endif %}
 
     {% if book.description %}
-    <section class="mt-8">
-      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500">Описание</h2>
-      <div class="max-w-none text-sm leading-relaxed text-zinc-300 prose-invert
-                  [&_a]:text-violet-400 [&_img]:max-w-full [&_img]:rounded-lg">
+    <section class="mt-8" aria-labelledby="description-title">
+      <h2 id="description-title" class="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">Описание</h2>
+      <div class="text-sm leading-relaxed text-zinc-300
+                  [&_a]:text-brand-400 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-zinc-700 [&_blockquote]:pl-4 [&_blockquote]:italic
+                  [&_br]:leading-relaxed [&_em]:italic [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold
+                  [&_h3]:mb-1 [&_h3]:font-semibold [&_img]:max-w-full [&_img]:rounded-lg
+                  [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3 [&_strong]:font-semibold [&_b]:font-semibold [&_ul]:mb-3 [&_ol]:mb-3">
         {{ book.description|safe }}
       </div>
     </section>

@@ -6,16 +6,19 @@
 </section>
 
 {% if series %}
-<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+<ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
   {% for s in series %}
-  <a href="/series/{{ s.id }}"
-     class="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3
-            transition hover:border-violet-500/50 hover:bg-zinc-900">
-    <span class="truncate text-sm font-medium">{{ s.name }}</span>
-    <span class="shrink-0 rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400">{{ s.cnt }}</span>
-  </a>
+  <li>
+    <a href="/series/{{ s.id }}"
+       class="group flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 transition hover:border-brand-500/50 hover:bg-zinc-900">
+      <span aria-hidden="true"
+            class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-500/25 to-brand-500/20 text-base text-cyan-300">📚</span>
+      <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ s.name }}</span>
+      <span class="shrink-0 rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400">{{ s.cnt }}</span>
+    </a>
+  </li>
   {% endfor %}
-</div>
+</ul>
 {% else %}
 <p class="text-zinc-500">Серий пока нет.</p>
 {% endif %}

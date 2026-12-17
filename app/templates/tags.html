@@ -8,12 +8,12 @@
 {% if tags %}
 <div class="flex flex-wrap gap-2">
   {% for t in tags %}
-  <span class="rounded-full border border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-sm text-zinc-300">
-    {{ t.name }} <span class="text-zinc-500">{{ t.cnt }}</span>
-  </span>
+  <a href="/tags/{{ t.id }}"
+     class="rounded-full border border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-sm text-zinc-300 transition hover:border-brand-500/50 hover:bg-zinc-900 hover:text-white">
+    #{{ t.name }} <span class="ml-1 text-xs text-zinc-500">{{ t.cnt }}</span>
+  </a>
   {% endfor %}
 </div>
-<p class="mt-6 text-xs text-zinc-600">Страницы жанров — в следующей фазе; пока это обзор.</p>
 {% else %}
 <p class="text-zinc-500">Тегов пока нет.</p>
 {% endif %}
