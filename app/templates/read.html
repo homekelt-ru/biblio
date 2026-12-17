@@ -79,7 +79,7 @@
   {% if fmt == 'EPUB' %}
   <script src="/static/vendor/jszip.min.js"></script>
   <script src="/static/vendor/epub.min.js"></script>
-  <script>window.BIBLIO_READER = {{ {"bookId": book.id, "fmt": fmt, "title": book.title, "authors": book.authors|join(', ')}|tojson }};</script>
+  <script>window.BIBLIO_READER = {{ {"bookId": book.id, "fmt": fmt, "title": book.title, "authors": book.authors|map(attribute='name')|join(', ')}|tojson }};</script>
   <script src="/static/js/reader.js"></script>
   {% endif %}
 </body>

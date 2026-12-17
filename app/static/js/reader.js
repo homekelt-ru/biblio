@@ -21,6 +21,18 @@
     return x.cfi || null;
   }
 
+  function showError(detail) {
+    var spinner = $("loading");
+    if (spinner) spinner.remove();
+    var v = $("viewer");
+    if (!v) return;
+    v.innerHTML =
+      '<div class="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-zinc-400">' +
+      '<span>Не удалось открыть книгу EPUB.</span>' +
+      (detail ? '<span class="max-w-md break-words text-xs text-zinc-600">' + String(detail).replace(/</g, "&lt;") + '</span>' : '') +
+      '<a class="mt-1 text-violet-400 underline" href="/book/' + cfg.bookId + '">← К книге</a></div>';
+  }
+
   /* PDF обрабатывает iframe браузера — здесь делать нечего */
   if (cfg.fmt !== "EPUB") return;
 
@@ -70,49 +82,88 @@
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       data = await resp.arrayBuffer();
     } catch (e) {
-      var loading = $("loading");
-      if (loading) loading.remove();
-      var v = $("viewer");
-      if (v) v.innerHTML =
-        '<div class="flex h-full items-center justify-center p-6 text-center text-sm text-zinc-400">' +
-        'Не удалось загрузить файл EPUB.<br>' +
-        '<a class="mt-2 text-violet-400 underline" href="/book/' + cfg.bookId + '">← К книге</a></div>';
+      showError("Файл не загружен");
       return;
     }
 
-    book = ePub(data);
-    rendition = book.renderTo("viewer", { width: "100%", height: "100%", spread: "none" });
+    try {
+      book = ePub(data);
+      rendition = book.renderTo("viewer", { width: "100%", height: "100%", spread: "none" });
 
-    rendition.themes.register("dark", { body: { background: "#18181b !important", color: "#e4e4e7 !important" } });
-    rendition.themes.register("light", { body: { background: "#ffffff !important", color: "#111111 !important" } });
-    rendition.themes.register("sepia", { body: { background: "#fbf0d8 !important", color: "#5b4636 !important" } });
-    var theme = localStorage.getItem("biblio.theme") || "dark";
-    rendition.themes.select(theme);
-    setThemeUi(theme);
+      rendition.themes.register("dark", { body: { background: "#18181b !important", color: "#e4e4e7 !important" } });
+      rendition.themes.register("light", { body: { background: "#ffffff !important", color: "#111111 !important" } });
+      rendition.themes.register("sepia", { body: { background: "#fbf0d8 !important", color: "#5b4636 !important" } });
+      var theme = localStorage.getItem("biblio.theme") || "dark";
+      rendition.themes.select(theme);
+      setThemeUi(theme);
 
-    await book.ready;
-    rendition.themes.fontSize(FONT_STEPS[fontIdx]);
-    var spinner = $("loading");
-    if (spinner) spinner.remove();
+      await book.ready;
+      rendition.themes.fontSize(FONT_STEPS[fontIdx]);
 
-    book.loaded.navigation.then(function (nav) {
-      var box = $("tocContent");
-      if (box) box.appendChild(buildToc(nav.toc || [], 0));
-    }).catch(function () { /* оглавление может отсутствовать */ });
+      book.loaded.navigation.then(function (nav) {
+        var box = $("tocContent");
+        if (box) box.appendChild(buildToc(nav.toc || [], 0));
+      }).catch(function () { /* оглавление может отсутствовать */ });
 
-    var saved = readSaved();
-    if (saved && saved.cfi) rendition.display(saved.cfi);
+      // epub.js считает проценты только после генерации locations
+      book.locations.generate(1200).then(function () {
+        updateProgress();
+      }).catch(function () { /* проценты необязательны */ });
 
-    book.on("relocated", function (loc) {
-      var start = loc.start || {};
-      var cfi = cfiOf(start);
-      var pct = (start.percentage != null) ? Math.round(start.percentage * 100) : null;
-      if (pct != null) {
+      function showPct(pct) {
+        if (pct == null || isNaN(pct)) return;
         var p = $("progress");
         if (p) p.textContent = pct + "%";
       }
-      save({ cfi: cfi, pct: pct });
-    });
+
+      function updateProgress() {
+        var curLoc = rendition.currentLocation();
+        Promise.resolve(curLoc).then(function (cur) {
+          if (!cur || !cur.start) return;
+          var cfi = cfiOf(cur.start);
+          if (!cfi) return;
+          var pct = cur.start.percentage != null ? cur.start.percentage : null;
+          if ((pct == null || pct === 0) && book.locations && book.locations.length() > 0) {
+            pct = book.locations.percentageFromCfi(cfi);
+          }
+          if (pct != null) showPct(Math.round(pct * 100));
+        }).catch(function () {});
+      }
+
+      rendition.on("relocated", function (loc) {
+        var start = loc.start || {};
+        var cfi = cfiOf(start);
+        var pct = null;
+        if (start.percentage != null) {
+          pct = start.percentage;
+        }
+        if (cfi && (pct == null || pct === 0) && book.locations && book.locations.length() > 0) {
+          var lp = book.locations.percentageFromCfi(cfi);
+          if (lp != null) pct = lp;
+        }
+        if (pct != null) pct = Math.round(pct * 100);
+        showPct(pct);
+        save({ cfi: cfi, pct: pct });
+      });
+
+      // Показываем книгу: с сохранённого места, либо с начала
+      var saved = readSaved();
+      var displayed = false;
+      if (saved && saved.cfi) {
+        try {
+          await rendition.display(saved.cfi);
+          displayed = true;
+        } catch (e) { displayed = false; }
+      }
+      if (!displayed) {
+        await rendition.display();
+      }
+
+      var spinner = $("loading");
+      if (spinner) spinner.remove();
+    } catch (e) {
+      showError(e && e.message ? e.message : e);
+    }
   }
 
   document.addEventListener("DOMContentLoaded", function () {
