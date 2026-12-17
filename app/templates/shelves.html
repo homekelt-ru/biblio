@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="mb-6">
+  <h1 class="text-2xl font-bold tracking-tight">Мои полки</h1>
+  <p class="mt-1 text-sm text-zinc-500">{{ shelves|length }} шт.</p>
+</section>
+
+{% if msg %}
+<div role="status" class="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{{ msg }}</div>
+{% endif %}
+{% if err %}
+<div role="alert" class="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ err }}</div>
+{% endif %}
+
+<form method="post" action="/shelves/create" class="mb-8 flex max-w-md gap-2">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="shelf-name" class="sr-only">Название новой полки</label>
+  <input id="shelf-name" name="name" required maxlength="64" placeholder="Название полки…"
+         class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm placeholder-zinc-500 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+  <button type="submit"
+          class="shrink-0 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-500">Создать полку</button>
+</form>
+
+{% if shelves %}
+<ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+  {% for s in shelves %}
+  <li class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+    <a href="/shelves/{{ s.id }}" class="group flex items-center justify-between gap-2">
+      <span class="truncate font-medium group-hover:text-brand-300">{{ s.name }}</span>
+      <span class="shrink-0 rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400">{{ s.cnt }}</span>
+    </a>
+    <form method="post" action="/shelves/{{ s.id }}/delete" class="mt-3"
+          onsubmit="return confirm('Удалить полку «{{ s.name }}»?')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit"
+              class="rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs text-red-300 transition hover:bg-red-500/10">Удалить</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-12 text-center">
+  <div class="text-4xl" aria-hidden="true">🗂</div>
+  <p class="mt-3 text-zinc-400">Полок пока нет</p>
+  <p class="mt-1 text-sm text-zinc-600">Создайте полку и добавляйте книги со страницы книги</p>
+</div>
+{% endif %}
+{% endblock %}

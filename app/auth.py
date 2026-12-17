@@ -36,6 +36,18 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS shelves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS shelf_books (
+    shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE,
+    book_id INTEGER NOT NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (shelf_id, book_id)
+);
 """
 
 
@@ -214,3 +226,62 @@ def set_setting(key: str, value: str):
 
 def registration_enabled() -> bool:
     return get_setting("registration_enabled", "0") == "1"
+
+
+# ---------- полки (личные коллекции книг) ----------
+
+def list_shelves(user_id: int):
+    with app_db() as con:
+        return [dict(r) for r in con.execute(
+            "SELECT s.id, s.name, "
+            "(SELECT COUNT(*) FROM shelf_books sb WHERE sb.shelf_id = s.id) AS cnt "
+            "FROM shelves s WHERE s.user_id = ? ORDER BY s.name COLLATE NOCASE",
+            (user_id,))]
+
+
+def get_shelf(shelf_id: int):
+    with app_db() as con:
+        row = con.execute("SELECT id, user_id, name FROM shelves WHERE id = ?",
+                          (shelf_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_shelf(user_id: int, name: str) -> int:
+    with app_db() as con:
+        cur = con.execute("INSERT INTO shelves (user_id, name, created_at) VALUES (?,?,?)",
+                          (user_id, name, int(time.time())))
+        return cur.lastrowid
+
+
+def delete_shelf(shelf_id: int):
+    with app_db() as con:
+        con.execute("DELETE FROM shelves WHERE id = ?", (shelf_id,))
+
+
+def shelf_book_ids(shelf_id: int):
+    with app_db() as con:
+        return [r["book_id"] for r in con.execute(
+            "SELECT book_id FROM shelf_books WHERE shelf_id = ? ORDER BY added_at DESC",
+            (shelf_id,))]
+
+
+def toggle_shelf_book(shelf_id: int, book_id: int) -> bool:
+    """Добавить/убрать книгу с полки. Возвращает True, если теперь книга на полке."""
+    with app_db() as con:
+        row = con.execute("SELECT 1 FROM shelf_books WHERE shelf_id = ? AND book_id = ?",
+                          (shelf_id, book_id)).fetchone()
+        if row:
+            con.execute("DELETE FROM shelf_books WHERE shelf_id = ? AND book_id = ?",
+                        (shelf_id, book_id))
+            return False
+        con.execute("INSERT INTO shelf_books (shelf_id, book_id, added_at) VALUES (?,?,?)",
+                    (shelf_id, book_id, int(time.time())))
+        return True
+
+
+def user_shelf_book_ids(user_id: int, book_id: int) -> set:
+    """Множество id полок пользователя, на которых лежит книга."""
+    with app_db() as con:
+        return {r["shelf_id"] for r in con.execute(
+            "SELECT sb.shelf_id FROM shelf_books sb JOIN shelves s ON s.id = sb.shelf_id "
+            "WHERE s.user_id = ? AND sb.book_id = ?", (user_id, book_id))}

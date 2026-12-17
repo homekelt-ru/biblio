@@ -4,12 +4,12 @@ import os
 import secrets
 from urllib.parse import quote
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, calibre_db
+from . import auth, calibre_db, library_write
 
 APP_NAME = os.environ.get("APP_NAME", "Biblio")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +22,13 @@ app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), na
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
 NAV = [("Главная", "/"), ("Авторы", "/authors"), ("Серии", "/series"), ("Жанры", "/tags")]
+
+
+def nav_for(user):
+    items = list(NAV)
+    if user:
+        items.append(("Полки", "/shelves"))
+    return items
 
 FORMAT_COLORS = {
     "EPUB": "bg-emerald-500/15 text-emerald-400",
@@ -81,7 +88,7 @@ def render(request: Request, name: str, active: str = "", **ctx):
         if not csrf:
             csrf = secrets.token_urlsafe(24)
             set_csrf_cookie = True
-    ctx.update(request=request, app_name=APP_NAME, nav=NAV, active=active,
+    ctx.update(request=request, app_name=APP_NAME, nav=nav_for(user), active=active,
                FORMAT_COLORS=FORMAT_COLORS, user=user, csrf=csrf,
                registration_enabled=auth.registration_enabled())
     resp = templates.TemplateResponse(request, name, ctx)
@@ -337,11 +344,150 @@ def search(request: Request, q: str = "", page: int = 1):
 
 
 @app.get("/book/{book_id}")
-def book_page(request: Request, book_id: int):
+def book_page(request: Request, book_id: int, msg: str = ""):
     book = calibre_db.get_book(book_id)
     if not book:
         raise HTTPException(status_code=404, detail="Книга не найдена")
-    return render(request, "book.html", book=book)
+    user = current_user(request)
+    my_shelves, book_shelf_ids = [], set()
+    if user:
+        my_shelves = auth.list_shelves(user["id"])
+        book_shelf_ids = auth.user_shelf_book_ids(user["id"], book_id)
+    return render(request, "book.html", book=book, msg=msg or None,
+                  my_shelves=my_shelves, book_shelf_ids=book_shelf_ids)
+
+
+# ---------- загрузка книги и редактирование метаданных (админ) ----------
+
+@app.get("/upload")
+def upload_page(request: Request):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    return render(request, "upload.html", err=None)
+
+
+@app.post("/upload")
+def upload_submit(request: Request, file: UploadFile = File(...), title: str = Form(""),
+                  author: str = Form(""), csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return render(request, "upload.html", err="Сессия устарела, попробуйте ещё раз.")
+    try:
+        bid = library_write.add_book(file.file, file.filename or "book.epub", title, author)
+    except ValueError as e:
+        return render(request, "upload.html", err=str(e))
+    except Exception as e:
+        return render(request, "upload.html", err=f"Не удалось сохранить книгу: {e}")
+    return RedirectResponse(f"/book/{bid}?msg=" + quote("Книга загружена."), status_code=303)
+
+
+@app.get("/book/{book_id}/edit")
+def edit_page(request: Request, book_id: int):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    book = calibre_db.get_book(book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Книга не найдена")
+    return render(request, "edit.html", book=book, err=None)
+
+
+@app.post("/book/{book_id}/edit")
+def edit_submit(request: Request, book_id: int, title: str = Form(""), authors: str = Form(""),
+                series: str = Form(""), series_index: str = Form(""), tags: str = Form(""),
+                description: str = Form(""), publisher: str = Form(""), language: str = Form(""),
+                year: str = Form(""), csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    book = calibre_db.get_book(book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Книга не найдена")
+    if not check_csrf(request, user, csrf):
+        return render(request, "edit.html", book=book, err="Сессия устарела, попробуйте ещё раз.")
+    try:
+        library_write.update_book(
+            book_id, title=title,
+            authors=[a.strip() for a in authors.split(",")],
+            series=series, series_index=series_index,
+            tags=[t.strip() for t in tags.split(",")],
+            description=description, publisher=publisher, language=language, year=year)
+    except ValueError as e:
+        return render(request, "edit.html", book=book, err=str(e))
+    return RedirectResponse(f"/book/{book_id}?msg=" + quote("Метаданные сохранены."),
+                            status_code=303)
+
+
+# ---------- полки (личные коллекции пользователя) ----------
+
+def _shelves_err(msg: str):
+    return RedirectResponse("/shelves?err=" + quote(msg), status_code=303)
+
+
+@app.get("/shelves")
+def shelves_page(request: Request, msg: str = "", err: str = ""):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    return render(request, "shelves.html", active="/shelves",
+                  shelves=auth.list_shelves(user["id"]),
+                  msg=msg or None, err=err or None)
+
+
+@app.post("/shelves/create")
+def shelf_create(request: Request, name: str = Form(""), csrf: str = Form("")):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    if not check_csrf(request, user, csrf):
+        return _shelves_err("Сессия устарела, попробуйте ещё раз.")
+    name = name.strip()
+    if not name or len(name) > 64:
+        return _shelves_err("Название полки: от 1 до 64 символов.")
+    auth.create_shelf(user["id"], name)
+    return RedirectResponse("/shelves?msg=" + quote("Полка создана."), status_code=303)
+
+
+@app.post("/shelves/{shelf_id}/delete")
+def shelf_delete(request: Request, shelf_id: int, csrf: str = Form("")):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    shelf = auth.get_shelf(shelf_id)
+    if not shelf or shelf["user_id"] != user["id"]:
+        raise HTTPException(status_code=404, detail="Полка не найдена")
+    if check_csrf(request, user, csrf):
+        auth.delete_shelf(shelf_id)
+    return RedirectResponse("/shelves", status_code=303)
+
+
+@app.get("/shelves/{shelf_id}")
+def shelf_page(request: Request, shelf_id: int):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    shelf = auth.get_shelf(shelf_id)
+    if not shelf or shelf["user_id"] != user["id"]:
+        raise HTTPException(status_code=404, detail="Полка не найдена")
+    books = calibre_db.books_by_ids(auth.shelf_book_ids(shelf_id))
+    return render(request, "shelf.html", active="/shelves", shelf=shelf, books=books)
+
+
+@app.post("/shelves/{shelf_id}/toggle")
+def shelf_toggle(request: Request, shelf_id: int, book_id: int = Form(...),
+                 csrf: str = Form("")):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    shelf = auth.get_shelf(shelf_id)
+    if not shelf or shelf["user_id"] != user["id"]:
+        raise HTTPException(status_code=404, detail="Полка не найдена")
+    if check_csrf(request, user, csrf):
+        auth.toggle_shelf_book(shelf_id, book_id)
+    return RedirectResponse(f"/book/{book_id}", status_code=303)
 
 
 @app.get("/authors")

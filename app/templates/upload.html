@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Загрузить книгу · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-lg">
+  <a href="/" class="text-sm text-zinc-500 transition hover:text-zinc-300">← На главную</a>
+  <h1 class="mt-2 text-2xl font-bold tracking-tight">Загрузить книгу</h1>
+
+  {% if err %}
+  <div role="alert" class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ err }}</div>
+  {% endif %}
+
+  <form method="post" action="/upload" enctype="multipart/form-data" class="mt-6 space-y-4">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div>
+      <label for="file" class="block text-sm text-zinc-400">Файл книги (EPUB, PDF, FB2, MOBI, DJVU, TXT…)</label>
+      <input id="file" name="file" type="file" required
+             class="mt-1 block w-full cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-300 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-600 file:px-3 file:py-1 file:text-sm file:text-white">
+    </div>
+    <div>
+      <label for="title" class="block text-sm text-zinc-400">Название <span class="text-zinc-600">(необязательно — возьмём из имени файла)</span></label>
+      <input id="title" name="title"
+             class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+    <div>
+      <label for="author" class="block text-sm text-zinc-400">Автор <span class="text-zinc-600">(необязательно)</span></label>
+      <input id="author" name="author"
+             class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+    <button type="submit"
+            class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-500">Загрузить</button>
+  </form>
+
+  <p class="mt-6 text-xs text-zinc-600">Файл сохраняется в библиотеку (папка Автор/Название (id)) и регистрируется в metadata.db.
+    Другие форматы той же книги можно добавить позже — они появятся в списке форматов.</p>
+</div>
+{% endblock %}

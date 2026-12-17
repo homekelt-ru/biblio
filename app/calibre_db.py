@@ -66,6 +66,18 @@ def search_books(q, limit, offset):
     return [dict(r) for r in rows]
 
 
+def books_by_ids(ids):
+    """Карточки книг по списку id (порядок сохраняется)."""
+    ids = [int(i) for i in ids]
+    if not ids:
+        return []
+    with connect() as con:
+        q = ",".join("?" * len(ids))
+        rows = con.execute(f"SELECT {_BOOK_FIELDS} FROM books b WHERE b.id IN ({q})", ids).fetchall()
+    by_id = {r["id"]: dict(r) for r in rows}
+    return [by_id[i] for i in ids if i in by_id]
+
+
 def get_book(book_id):
     with connect() as con:
         book = con.execute(
@@ -92,8 +104,9 @@ def get_book(book_id):
             "WHERE bl.book = ?", (book_id,)).fetchone()
         book["publisher"] = p["name"] if p else None
         lang = con.execute(
-            "SELECT lang_code FROM books_languages_link WHERE book = ? "
-            "ORDER BY item_order LIMIT 1", (book_id,)).fetchone()
+            "SELECT l.lang_code FROM books_languages_link bl "
+            "JOIN languages l ON l.id = bl.lang_code WHERE bl.book = ? "
+            "ORDER BY bl.item_order LIMIT 1", (book_id,)).fetchone()
         book["language"] = lang["lang_code"] if lang else None
         r = con.execute(
             "SELECT rt.rating FROM books_ratings_link bl JOIN ratings rt ON rt.id = bl.rating "

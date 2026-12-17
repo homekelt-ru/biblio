@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Редактирование · {{ book.title }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl">
+  <a href="/book/{{ book.id }}" class="text-sm text-zinc-500 transition hover:text-zinc-300">← К книге</a>
+  <h1 class="mt-2 text-2xl font-bold tracking-tight">Редактирование метаданных</h1>
+  <p class="mt-1 text-sm text-zinc-500">{{ book.title }}</p>
+
+  {% if err %}
+  <div role="alert" class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ err }}</div>
+  {% endif %}
+
+  <form method="post" action="/book/{{ book.id }}/edit" class="mt-6 space-y-4">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+
+    <div>
+      <label for="title" class="block text-sm text-zinc-400">Название</label>
+      <input id="title" name="title" required value="{{ book.title }}"
+             class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+
+    <div>
+      <label for="authors" class="block text-sm text-zinc-400">Авторы <span class="text-zinc-600">(через запятую)</span></label>
+      <input id="authors" name="authors" value="{{ book.authors|map(attribute='name')|join(', ') }}"
+             class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div class="sm:col-span-2">
+        <label for="series" class="block text-sm text-zinc-400">Серия</label>
+        <input id="series" name="series" value="{{ book.series[0].name if book.series else '' }}"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+      <div>
+        <label for="series_index" class="block text-sm text-zinc-400">Номер в серии</label>
+        <input id="series_index" name="series_index"
+               value="{{ '%g'|format(book.series[0].series_index) if book.series and book.series[0].series_index else '' }}"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+    </div>
+
+    <div>
+      <label for="tags" class="block text-sm text-zinc-400">Теги / жанры <span class="text-zinc-600">(через запятую)</span></label>
+      <input id="tags" name="tags" value="{{ book.tags|map(attribute='name')|join(', ') }}"
+             class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="publisher" class="block text-sm text-zinc-400">Издатель</label>
+        <input id="publisher" name="publisher" value="{{ book.publisher or '' }}"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+      <div>
+        <label for="language" class="block text-sm text-zinc-400">Язык <span class="text-zinc-600">(код: rus, eng)</span></label>
+        <input id="language" name="language" value="{{ book.language or '' }}"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+      <div>
+        <label for="year" class="block text-sm text-zinc-400">Год</label>
+        <input id="year" name="year" inputmode="numeric" maxlength="4" value="{{ book.pubdate[:4] if book.pubdate else '' }}"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+    </div>
+
+    <div>
+      <label for="description" class="block text-sm text-zinc-400">Описание <span class="text-zinc-600">(можно HTML)</span></label>
+      <textarea id="description" name="description" rows="8"
+                class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">{{ book.description }}</textarea>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button type="submit"
+              class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-500">Сохранить</button>
+      <a href="/book/{{ book.id }}"
+         class="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-brand-500/50">Отмена</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

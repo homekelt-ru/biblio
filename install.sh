@@ -145,7 +145,7 @@ if [ -z "$TZ_DETECTED" ] && command -v timedatectl >/dev/null 2>&1; then
 fi
 [ -n "$TZ_DETECTED" ] || TZ_DETECTED="Europe/Moscow"
 
-log "Пишу docker-compose.yml (библиотека: $LIBRARY_DIR → /books:ro, порт: $PORT)"
+log "Пишу docker-compose.yml (библиотека: $LIBRARY_DIR → /books, порт: $PORT)"
 cat > "$INSTALL_DIR/docker-compose.yml" <<EOF
 services:
   biblio:
@@ -158,7 +158,7 @@ services:
       - APP_NAME=${APP_NAME}
     volumes:
       - ${INSTALL_DIR}/config:/config
-      - ${LIBRARY_DIR}:/books:ro
+      - ${LIBRARY_DIR}:/books
     ports:
       - "${PORT}:8084"
     restart: unless-stopped
@@ -187,7 +187,7 @@ fi
 echo
 echo "  Открыть:      http://${IP}:${PORT}"
 echo "  Локально:     http://localhost:${PORT}"
-echo "  Библиотека:   ${LIBRARY_DIR}  (только чтение)"
+echo "  Библиотека:   ${LIBRARY_DIR}"
 echo "  Установка:    ${INSTALL_DIR}"
 echo
 echo "  Полезные команды:"

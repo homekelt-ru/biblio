@@ -11,6 +11,10 @@
   <span class="text-zinc-400" aria-current="page">{{ book.title }}</span>
 </nav>
 
+{% if msg %}
+<div role="status" class="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{{ msg }}</div>
+{% endif %}
+
 <div class="flex flex-col gap-8 md:flex-row md:gap-10">
   <div class="mx-auto w-48 shrink-0 sm:w-56 md:mx-0 md:w-64">
     <div class="relative">
@@ -92,6 +96,15 @@
     </div>
     {% endif %}
 
+    {% if user and user.role == 'admin' %}
+    <div class="mt-4">
+      <a href="/book/{{ book.id }}/edit"
+         class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-brand-500/50 hover:text-white">
+        <span aria-hidden="true">✏</span> Редактировать метаданные
+      </a>
+    </div>
+    {% endif %}
+
     {% if user and book.formats %}
     <section class="mt-8" aria-labelledby="formats-title">
       <h2 id="formats-title" class="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">Форматы</h2>
@@ -115,6 +128,30 @@
         {% endfor %}
       </ul>
       <p class="mt-3 text-xs text-zinc-600">EPUB и PDF открываются в браузере по кнопкам «Читать» выше; остальные форматы — для скачивания.</p>
+    </section>
+    {% endif %}
+
+    {% if user %}
+    <section class="mt-8" aria-labelledby="shelves-title">
+      <h2 id="shelves-title" class="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">Мои полки</h2>
+      {% if my_shelves %}
+      <div class="flex flex-wrap items-center gap-2">
+        {% for s in my_shelves %}
+        <form method="post" action="/shelves/{{ s.id }}/toggle">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="book_id" value="{{ book.id }}">
+          <button type="submit"
+                  class="rounded-full border px-3 py-1.5 text-xs transition
+                         {% if s.id in book_shelf_ids %}border-brand-500/50 bg-brand-500/15 text-brand-300 hover:bg-brand-500/25{% else %}border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-brand-500/40 hover:text-zinc-200{% endif %}">
+            {% if s.id in book_shelf_ids %}✓ {% endif %}{{ s.name }}
+          </button>
+        </form>
+        {% endfor %}
+        <a href="/shelves" class="px-2 text-xs text-zinc-500 transition hover:text-zinc-300">Управлять →</a>
+      </div>
+      {% else %}
+      <p class="text-sm text-zinc-500">Полок пока нет. <a href="/shelves" class="text-brand-400 hover:underline">Создать полку</a></p>
+      {% endif %}
     </section>
     {% endif %}
 
