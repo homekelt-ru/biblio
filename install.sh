@@ -119,10 +119,15 @@ cd "$INSTALL_DIR"
 
 if [ -f "$INSTALL_DIR/Dockerfile" ]; then
   if [ -d "$INSTALL_DIR/.git" ] && command -v git >/dev/null 2>&1; then
-    log "Обновляю существующую установку (git pull)…"
-    git -C "$INSTALL_DIR" pull --ff-only || warn "Не удалось обновить через git, продолжаю с текущими файлами."
+    log "Обновляю существующую установку (git fetch + reset)…"
+    git -C "$INSTALL_DIR" fetch -q origin || warn "git fetch не удался — продолжаю с текущими файлами."
+    git -C "$INSTALL_DIR" reset -q --hard "@{u}" 2>/dev/null \
+      || git -C "$INSTALL_DIR" reset -q --hard origin/main 2>/dev/null \
+      || warn "Не удалось обновить через git, продолжаю с текущими файлами."
   else
-    log "Файлы уже на месте — использую их."
+    log "Обновляю файлы из архива…"
+    curl -fsSL "$TARBALL_URL" | tar -xz --strip-components=1 -C "$INSTALL_DIR" \
+      || warn "Не удалось скачать архив — продолжаю с текущими файлами."
   fi
 elif [ -z "$(ls -A "$INSTALL_DIR")" ]; then
   if command -v git >/dev/null 2>&1; then

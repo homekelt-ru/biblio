@@ -20,11 +20,17 @@ _BOOK_FIELDS = """
 """
 
 
+def _ulower(s):
+    return s.lower() if s is not None else ""
+
+
 @contextmanager
 def connect():
     path = os.path.join(LIBRARY_PATH, "metadata.db")
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
+    # SQLite lower()/LIKE не умеют регистр для кириллицы — регистрируем Python-lower
+    con.create_function("ulower", 1, _ulower)
     try:
         yield con
     finally:
@@ -52,14 +58,15 @@ def recent_books(limit, offset):
 
 
 def search_books(q, limit, offset):
+    q = (q or "").lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     like = f"%{q}%"
     with connect() as con:
         rows = con.execute(
             f"""SELECT {_BOOK_FIELDS} FROM books b
-                WHERE b.title LIKE :q
+                WHERE ulower(b.title) LIKE :q ESCAPE '\\'
                    OR EXISTS (SELECT 1 FROM books_authors_link l
                               JOIN authors a ON a.id = l.author
-                              WHERE l.book = b.id AND a.name LIKE :q)
+                              WHERE l.book = b.id AND ulower(a.name) LIKE :q ESCAPE '\\')
                 ORDER BY b.timestamp DESC LIMIT :limit OFFSET :offset""",
             {"q": like, "limit": limit, "offset": offset},
         ).fetchall()

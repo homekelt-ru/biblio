@@ -45,7 +45,7 @@
         </form>
         {% if u.id != user.id %}
         <form method="post" action="/admin/users/{{ u.id }}/delete" class="flex"
-              onsubmit="return confirm('Удалить пользователя {{ u.username }}?')">
+              onsubmit='return confirm("Удалить пользователя " + {{ u.username|tojson }} + "?")'>
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit"
                   class="rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs text-red-300 transition hover:bg-red-500/10">Удалить</button>

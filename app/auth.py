@@ -204,9 +204,14 @@ def delete_session(token: str):
         con.execute("DELETE FROM sessions WHERE token = ?", (token,))
 
 
-def delete_user_sessions(user_id: int):
+def delete_user_sessions(user_id: int, keep_token: str = None):
+    """Удалить сессии пользователя (кроме keep_token, если задан)."""
     with app_db() as con:
-        con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        if keep_token:
+            con.execute("DELETE FROM sessions WHERE user_id = ? AND token != ?",
+                        (user_id, keep_token))
+        else:
+            con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
 
 # ---------- настройки ----------

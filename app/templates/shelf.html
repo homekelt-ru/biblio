@@ -9,7 +9,7 @@
       <p class="mt-1 text-sm text-zinc-500">{{ books|length }} книг(а) на полке</p>
     </div>
     <form method="post" action="/shelves/{{ shelf.id }}/delete"
-          onsubmit="return confirm('Удалить полку «{{ shelf.name }}»?')">
+          onsubmit='return confirm("Удалить полку «" + {{ shelf.name|tojson }} + "»?")'>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit"
               class="rounded-lg border border-red-500/30 px-3 py-1.5 text-sm text-red-300 transition hover:bg-red-500/10">Удалить полку</button>

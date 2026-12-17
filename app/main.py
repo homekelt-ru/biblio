@@ -3,6 +3,7 @@ import base64
 import hmac
 import os
 import secrets
+import time
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -19,7 +20,7 @@ PER_PAGE = 24
 
 auth.init_db()
 
-app = FastAPI(title=APP_NAME)
+app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
@@ -106,22 +107,28 @@ def login_redirect(request: Request):
 
 
 def safe_next(nxt: str) -> str:
-    if not nxt or not nxt.startswith("/") or nxt.startswith("//") or "://" in nxt:
+    if (not nxt or not nxt.startswith("/") or nxt.startswith("//") or "://" in nxt
+            or "\\" in nxt or any(ord(c) < 32 for c in nxt)):
         return "/"
     return nxt
 
 
+def _user_csrf(user):
+    return user.get("csrf") if user else None
+
+
 def check_csrf(request: Request, user, form_csrf: str) -> bool:
-    expected = user["csrf"] if user else request.cookies.get(auth.CSRF_COOKIE)
-    return bool(expected and form_csrf and hmac.compare_digest(expected, form_csrf))
+    expected = _user_csrf(user) or request.cookies.get(auth.CSRF_COOKIE)
+    if not expected or not form_csrf:
+        return False
+    return hmac.compare_digest(str(expected).encode("utf-8"), str(form_csrf).encode("utf-8"))
 
 
 def render(request: Request, name: str, active: str = "", **ctx):
     user = current_user(request)
     set_csrf_cookie = False
-    if user:
-        csrf = user["csrf"]
-    else:
+    csrf = _user_csrf(user)
+    if not csrf:
         csrf = request.cookies.get(auth.CSRF_COOKIE)
         if not csrf:
             csrf = secrets.token_urlsafe(24)
@@ -177,6 +184,7 @@ def login_submit(request: Request, username: str = Form(""), password: str = For
                       error="Сессия устарела, попробуйте ещё раз.")
     row = auth.get_user_by_username(username)
     if not row or not auth.verify_password(password, row["password_hash"]):
+        time.sleep(0.5)  # замедляем перебор паролей
         return render(request, "login.html", next=nxt, username=username,
                       error="Неверное имя пользователя или пароль.")
     token = auth.create_session(row["id"])
@@ -259,6 +267,7 @@ def account_submit(request: Request, current_password: str = Form(""),
             error = "Новые пароли не совпадают."
         else:
             auth.set_password(user["id"], new_password)
+            auth.delete_user_sessions(user["id"], keep_token=user["token"])
             msg = "Пароль изменён."
     return render(request, "account.html", msg=msg, error=error)
 

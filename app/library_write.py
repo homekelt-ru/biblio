@@ -146,6 +146,8 @@ def convert_book(book_id: int, target: str) -> str:
     book = calibre_db.get_book(book_id)
     if not book:
         raise ValueError("Книга не найдена")
+    if any(f["format"] == target for f in book["formats"]):
+        raise ValueError(f"Формат {target} уже есть у этой книги")
     sources = [f for f in book["formats"] if f["format"] != target]
     if not sources:
         raise ValueError("Нет исходного формата для конвертации")

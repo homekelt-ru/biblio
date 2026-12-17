@@ -151,6 +151,32 @@ def test_account_change_password(app_client):
     assert c.new_client().login("reader", "newpass1").status_code == 303
 
 
+def test_password_change_invalidates_other_sessions(app_client):
+    c = app_client
+    c.login("admin", "admin123")
+    token = c.csrf("/admin")
+    c.post("/admin/users/add", data={"username": "reader", "password": "secret1",
+                                      "role": "user", "csrf": token})
+    s1, s2 = c.new_client(), c.new_client()
+    s1.login("reader", "secret1")
+    s2.login("reader", "secret1")
+    assert s1.get("/read/1").status_code == 200
+    assert s2.get("/read/1").status_code == 200
+    t = s1.csrf("/account")
+    r = s1.post("/account", data={"current_password": "secret1", "new_password": "newpass1",
+                                  "new_password2": "newpass1", "csrf": t})
+    assert r.status_code == 200 and "Пароль изменён" in r.text
+    assert s1.get("/read/1").status_code == 200   # текущая сессия жива
+    assert s2.get("/read/1").status_code == 303   # остальные сессии сброшены
+
+
+def test_csrf_non_ascii_rejected(app_client):
+    c = app_client
+    r = c.post("/login", data={"username": "admin", "password": "admin123",
+                               "csrf": "привет", "next": "/"})
+    assert r.status_code == 200 and "Сессия устарела" in r.text
+
+
 def test_registration_flow(app_client):
     c = app_client
     assert c.get("/register").status_code == 404
@@ -302,6 +328,42 @@ def test_public_access_setting(app_client):
 
     c.post("/admin/settings", data={"csrf": token})
     assert guest.get("/read/1").status_code == 303
+
+
+def test_search_case_insensitive_cyrillic(app_client):
+    c = app_client
+    assert "Путешествие к звёздам" in c.get("/search", params={"q": "путешествие"}).text
+    assert "Путешествие к звёздам" in c.get("/search", params={"q": "петров"}).text
+    assert c.get("/search", params={"q": "%"}).status_code == 200
+
+
+def test_login_blocks_backslash_redirect(app_client):
+    c = app_client
+    r = c.login("admin", "admin123", nxt="/\\evil.example")
+    assert r.status_code == 303 and r.headers["location"] == "/"
+
+
+def test_convert_refuses_existing_format(app_client, tmp_path, monkeypatch):
+    from urllib.parse import unquote
+
+    c = app_client
+    stub = tmp_path / "ebook-convert"
+    stub.write_text('#!/bin/sh\ncp -- "$1" "$2"\n')
+    stub.chmod(0o755)
+    monkeypatch.setenv("EBOOK_CONVERT", str(stub))
+    c.login("admin", "admin123")
+    token = c.csrf("/admin")
+
+    r = c.post("/book/2/convert", data={"target": "EPUB", "csrf": token})
+    assert r.status_code == 303 and "msg=" in r.headers["location"]
+    assert "Читать EPUB" in c.get("/book/2").text
+
+    epub = c.lib / "Иван Петров" / "Тёмная материя (2)" / "Тёмная материя.epub"
+    assert epub.is_file()
+    before = epub.read_bytes()
+    r = c.post("/book/2/convert", data={"target": "EPUB", "csrf": token})
+    assert "уже есть" in unquote(r.headers["location"])
+    assert epub.read_bytes() == before
 
 
 def test_https_cookie_secure_behind_proxy(app_client):
