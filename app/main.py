@@ -9,8 +9,9 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.background import BackgroundTask
 
-from . import auth, calibre_db, library_write, opds
+from . import auth, backup, calibre_db, library_write, opds
 
 APP_NAME = os.environ.get("APP_NAME", "Biblio")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +86,18 @@ def unauth(request: Request):
     return login_redirect(request)
 
 
+def is_https(request: Request) -> bool:
+    if request.url.scheme == "https":
+        return True
+    proto = request.headers.get("x-forwarded-proto", "")
+    return proto.split(",")[0].strip().lower() == "https"
+
+
+def set_session_cookie(resp, request: Request, token: str):
+    resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
+                    max_age=auth.SESSION_TTL, secure=is_https(request), path="/")
+
+
 def login_redirect(request: Request):
     nxt = request.url.path
     if request.url.query:
@@ -119,7 +132,7 @@ def render(request: Request, name: str, active: str = "", **ctx):
     resp = templates.TemplateResponse(request, name, ctx)
     if set_csrf_cookie:
         resp.set_cookie(auth.CSRF_COOKIE, csrf, httponly=True, samesite="lax",
-                        max_age=30 * 24 * 3600)
+                        max_age=30 * 24 * 3600, secure=is_https(request), path="/")
     return resp
 
 
@@ -167,8 +180,7 @@ def login_submit(request: Request, username: str = Form(""), password: str = For
                       error="Неверное имя пользователя или пароль.")
     token = auth.create_session(row["id"])
     resp = RedirectResponse(nxt, status_code=303)
-    resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
-                    max_age=auth.SESSION_TTL)
+    set_session_cookie(resp, request, token)
     return resp
 
 
@@ -214,8 +226,7 @@ def register_submit(request: Request, username: str = Form(""), password: str = 
     uid = auth.create_user(username, password, "user")
     token = auth.create_session(uid)
     resp = RedirectResponse("/", status_code=303)
-    resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
-                    max_age=auth.SESSION_TTL)
+    set_session_cookie(resp, request, token)
     return resp
 
 
@@ -346,6 +357,22 @@ def admin_settings(request: Request, csrf: str = Form(""), registration_enabled:
         return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
     auth.set_setting("registration_enabled", "1" if registration_enabled == "1" else "0")
     return _admin_redirect(msg="Настройки сохранены.")
+
+
+def _cleanup_dir(path: str):
+    import shutil
+    shutil.rmtree(path, ignore_errors=True)
+
+
+@app.get("/admin/backup")
+def admin_backup(request: Request):
+    """Скачать бэкап: tar.gz с app.db (пользователи/настройки/полки) и metadata.db."""
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    path, name = backup.make_backup_archive()
+    return FileResponse(path, filename=name, media_type="application/gzip",
+                        background=BackgroundTask(_cleanup_dir, os.path.dirname(path)))
 
 
 # ---------- библиотека ----------

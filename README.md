@@ -133,6 +133,52 @@ docker run --rm -v /var/calibre:/books -v /opt/calibre:/app:ro python:3.12-slim 
   не показывается. Для контейнера: поставьте Calibre в образ или смонтируйте
   бинарник и задайте `EBOOK_CONVERT=/путь/к/ebook-convert`.
 
+## HTTPS за реверс-прокси (Фаза 6)
+
+- Приложение доверяет заголовкам `X-Forwarded-*` (uvicorn запущен с `--proxy-headers
+  --forwarded-allow-ips=*`) — за HTTPS-прокси cookie сессии и CSRF автоматически
+  получают флаг `Secure`.
+- Примеры конфигов в `deploy/`:
+  - `deploy/Caddyfile.example` — Caddy с автоматическим TLS (Let's Encrypt);
+  - `deploy/nginx.conf.example` — nginx + TLS (не забудьте `client_max_body_size 500m`
+    для загрузки книг и `proxy_set_header X-Forwarded-Proto $scheme;`).
+- Порты приложения (8084) при этом наружу не публикуйте.
+
+## Бэкапы (Фаза 6)
+
+- **В админке**: кнопка «Скачать бэкап» (`/admin/backup`) — tar.gz с согласованными
+  снимками `app.db` и `metadata.db` (SQLite backup API, безопасно на работающем приложении).
+- **CLI + cron**: `tools/backup.py` — то же самое + ротация (`--keep N`) и опционально
+  `--with-books` (включая файлы книг):
+
+  ```bash
+  docker run --rm \
+    -v /opt/calibre/config:/config:ro -v /var/calibre:/books:ro \
+    -v /opt/calibre/backups:/backups -v /opt/calibre/tools:/tools:ro \
+    python:3.12-slim python3 /tools/backup.py --config /config --library /books \
+    --out /backups --keep 14
+  ```
+
+  Пример cron (ежедневно в 3:15):
+  ```
+  15 3 * * * docker run --rm -v /opt/calibre/config:/config:ro -v /var/calibre:/books:ro -v /opt/calibre/backups:/backups -v /opt/calibre/tools:/tools:ro python:3.12-slim python3 /tools/backup.py --config /config --library /books --out /backups --keep 14 >> /var/log/biblio-backup.log 2>&1
+  ```
+
+- **Восстановление**: остановить контейнер, распаковать архив: `app.db` → в `config/`,
+  `metadata.db` → в корень библиотеки; запустить контейнер. Файлы книг восстанавливаются
+  отдельно (rsync / снапшоты ZFS) или из архива `--with-books`.
+
+## Тесты (Фаза 6)
+
+```bash
+pip install -r requirements-dev.txt
+python3 -m pytest -q tests
+```
+
+17 тестов: гостевой доступ, вход/выход/CSRF, роли и ограничения, админка
+(пользователи, защиты), смена пароля, регистрация, загрузка и редактирование,
+полки, OPDS/Basic-auth, бэкапы, `Secure`-cookie за HTTPS-прокси.
+
 ## Переменные окружения
 
 | Переменная   | По умолчанию | Что делает                          |
@@ -166,4 +212,5 @@ npx tailwindcss -c tailwind.config.js -i input.css -o app/static/css/app.css --m
 - [x] Фаза 3: пользователи и роли (admin/user/guest), сессии, CSRF, админка пользователей
 - [x] Фаза 4: админка — загрузка книг, редактирование метаданных, полки
 - [x] Фаза 5: OPDS-каталог (Basic auth), конвертация EPUB/PDF через ebook-convert
-- [ ] Фаза 6: синхронизация с Kobo, HTTPS/reverse proxy, бэкапы, тесты, CI
+- [x] Фаза 6 (часть): HTTPS за реверс-прокси, бэкапы (UI + CLI + cron), тесты (pytest)
+- [ ] Фаза 6 (осталось): синхронизация с Kobo, CI

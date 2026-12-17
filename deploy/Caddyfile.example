@@ -1,0 +1,6 @@
+# Пример Caddy: HTTPS-сертификат Let's Encrypt выдаётся автоматически.
+# Установите Caddy (https://caddyserver.com/docs/install) и положите файл
+# в /etc/caddy/Caddyfile, заменив домен на свой.
+biblio.example.com {
+    reverse_proxy 127.0.0.1:8084
+}
