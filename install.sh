@@ -154,8 +154,10 @@ services:
     environment:
       - TZ=${TZ_DETECTED}
       - LIBRARY_PATH=/books
+      - CONFIG_DIR=/config
       - APP_NAME=${APP_NAME}
     volumes:
+      - ${INSTALL_DIR}/config:/config
       - ${LIBRARY_DIR}:/books:ro
     ports:
       - "${PORT}:8084"

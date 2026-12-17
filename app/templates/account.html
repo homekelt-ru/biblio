@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Профиль · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md">
+  <h1 class="text-2xl font-bold tracking-tight">Профиль</h1>
+  <p class="mt-1 text-sm text-zinc-500">
+    {{ user.username }} ·
+    {% if user.role == 'admin' %}<span class="text-brand-300">администратор</span>{% else %}пользователь{% endif %}
+  </p>
+
+  {% if msg %}
+  <div role="status" class="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{{ msg }}</div>
+  {% endif %}
+  {% if error %}
+  <div role="alert" class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ error }}</div>
+  {% endif %}
+
+  <section class="mt-8" aria-labelledby="pw-title">
+    <h2 id="pw-title" class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Сменить пароль</h2>
+    <form method="post" action="/account" class="mt-3 space-y-4">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div>
+        <label for="current_password" class="block text-sm text-zinc-400">Текущий пароль</label>
+        <input id="current_password" name="current_password" type="password" required autocomplete="current-password"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+      <div>
+        <label for="new_password" class="block text-sm text-zinc-400">Новый пароль</label>
+        <input id="new_password" name="new_password" type="password" required autocomplete="new-password" minlength="6"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+      <div>
+        <label for="new_password2" class="block text-sm text-zinc-400">Новый пароль ещё раз</label>
+        <input id="new_password2" name="new_password2" type="password" required autocomplete="new-password" minlength="6"
+               class="mt-1 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+      </div>
+      <button type="submit"
+              class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-500">Сохранить пароль</button>
+    </form>
+  </section>
+
+  {% if user.role == 'admin' %}
+  <p class="mt-8"><a href="/admin" class="text-sm text-brand-400 hover:underline">Перейти в админку →</a></p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -5,8 +5,10 @@ services:
     environment:
       - TZ=Europe/Moscow
       - LIBRARY_PATH=/books
+      - CONFIG_DIR=/config
       - APP_NAME=Biblio
     volumes:
+      - ./config:/config
       # ваша библиотека Calibre (папка, где лежит metadata.db) — только чтение
       - /var/calibre:/books:ro
     ports:

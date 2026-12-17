@@ -1,16 +1,21 @@
 """Biblio — свой аналог Calibre-Web. FastAPI + Jinja2 + Tailwind (тёмная тема)."""
+import hmac
 import os
+import secrets
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import calibre_db
+from . import auth, calibre_db
 
 APP_NAME = os.environ.get("APP_NAME", "Biblio")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PER_PAGE = 24
+
+auth.init_db()
 
 app = FastAPI(title=APP_NAME)
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
@@ -42,16 +47,276 @@ def _filesize(n):
 templates.env.filters["filesize"] = _filesize
 
 
+# ---------- авторизация / CSRF ----------
+
+def current_user(request: Request):
+    return auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+
+
+def login_redirect(request: Request):
+    nxt = request.url.path
+    if request.url.query:
+        nxt += "?" + request.url.query
+    return RedirectResponse("/login?next=" + quote(nxt, safe=""), status_code=303)
+
+
+def safe_next(nxt: str) -> str:
+    if not nxt or not nxt.startswith("/") or nxt.startswith("//") or "://" in nxt:
+        return "/"
+    return nxt
+
+
+def check_csrf(request: Request, user, form_csrf: str) -> bool:
+    expected = user["csrf"] if user else request.cookies.get(auth.CSRF_COOKIE)
+    return bool(expected and form_csrf and hmac.compare_digest(expected, form_csrf))
+
+
 def render(request: Request, name: str, active: str = "", **ctx):
+    user = current_user(request)
+    set_csrf_cookie = False
+    if user:
+        csrf = user["csrf"]
+    else:
+        csrf = request.cookies.get(auth.CSRF_COOKIE)
+        if not csrf:
+            csrf = secrets.token_urlsafe(24)
+            set_csrf_cookie = True
     ctx.update(request=request, app_name=APP_NAME, nav=NAV, active=active,
-               FORMAT_COLORS=FORMAT_COLORS)
-    return templates.TemplateResponse(request, name, ctx)
+               FORMAT_COLORS=FORMAT_COLORS, user=user, csrf=csrf,
+               registration_enabled=auth.registration_enabled())
+    resp = templates.TemplateResponse(request, name, ctx)
+    if set_csrf_cookie:
+        resp.set_cookie(auth.CSRF_COOKIE, csrf, httponly=True, samesite="lax",
+                        max_age=30 * 24 * 3600)
+    return resp
+
+
+def require_admin(request: Request):
+    """(user, None) или (None, ответ-редирект)."""
+    user = current_user(request)
+    if not user:
+        return None, login_redirect(request)
+    if user["role"] != "admin":
+        return None, RedirectResponse("/", status_code=303)
+    return user, None
+
+
+def _admin_redirect(msg: str = "", err: str = ""):
+    if err:
+        return RedirectResponse("/admin?err=" + quote(err), status_code=303)
+    return RedirectResponse("/admin?msg=" + quote(msg), status_code=303)
 
 
 @app.get("/health")
 def health():
     return {"ok": True}
 
+
+# ---------- вход / выход / регистрация / профиль ----------
+
+@app.get("/login")
+def login_page(request: Request, next: str = "/"):
+    if current_user(request):
+        return RedirectResponse("/", status_code=303)
+    return render(request, "login.html", next=safe_next(next), error=None, username="")
+
+
+@app.post("/login")
+def login_submit(request: Request, username: str = Form(""), password: str = Form(""),
+                 csrf: str = Form(""), next: str = Form("/")):
+    nxt = safe_next(next)
+    username = username.strip()
+    if not check_csrf(request, None, csrf):
+        return render(request, "login.html", next=nxt, username=username,
+                      error="Сессия устарела, попробуйте ещё раз.")
+    row = auth.get_user_by_username(username)
+    if not row or not auth.verify_password(password, row["password_hash"]):
+        return render(request, "login.html", next=nxt, username=username,
+                      error="Неверное имя пользователя или пароль.")
+    token = auth.create_session(row["id"])
+    resp = RedirectResponse(nxt, status_code=303)
+    resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
+                    max_age=auth.SESSION_TTL)
+    return resp
+
+
+@app.post("/logout")
+def logout(request: Request, csrf: str = Form("")):
+    user = current_user(request)
+    if user and check_csrf(request, user, csrf):
+        auth.delete_session(user["token"])
+        resp = RedirectResponse("/", status_code=303)
+        resp.delete_cookie(auth.SESSION_COOKIE)
+        return resp
+    return RedirectResponse("/", status_code=303)
+
+
+@app.get("/register")
+def register_page(request: Request):
+    if not auth.registration_enabled():
+        raise HTTPException(status_code=404, detail="Регистрация отключена")
+    if current_user(request):
+        return RedirectResponse("/", status_code=303)
+    return render(request, "register.html", error=None, username="")
+
+
+@app.post("/register")
+def register_submit(request: Request, username: str = Form(""), password: str = Form(""),
+                    password2: str = Form(""), csrf: str = Form("")):
+    if not auth.registration_enabled():
+        raise HTTPException(status_code=404, detail="Регистрация отключена")
+    username = username.strip()
+    error = None
+    if not check_csrf(request, None, csrf):
+        error = "Сессия устарела, попробуйте ещё раз."
+    elif not (3 <= len(username) <= 32) or any(ch.isspace() for ch in username):
+        error = "Имя: от 3 до 32 символов, без пробелов."
+    elif len(password) < 6:
+        error = "Пароль: минимум 6 символов."
+    elif password != password2:
+        error = "Пароли не совпадают."
+    elif auth.get_user_by_username(username):
+        error = "Такое имя уже занято."
+    if error:
+        return render(request, "register.html", error=error, username=username)
+    uid = auth.create_user(username, password, "user")
+    token = auth.create_session(uid)
+    resp = RedirectResponse("/", status_code=303)
+    resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
+                    max_age=auth.SESSION_TTL)
+    return resp
+
+
+@app.get("/account")
+def account_page(request: Request, msg: str = ""):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    return render(request, "account.html", msg=msg or None, error=None)
+
+
+@app.post("/account")
+def account_submit(request: Request, current_password: str = Form(""),
+                   new_password: str = Form(""), new_password2: str = Form(""),
+                   csrf: str = Form("")):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
+    error = msg = None
+    if not check_csrf(request, user, csrf):
+        error = "Сессия устарела, попробуйте ещё раз."
+    else:
+        row = auth.get_user_by_username(user["username"])
+        if not row or not auth.verify_password(current_password, row["password_hash"]):
+            error = "Текущий пароль неверен."
+        elif len(new_password) < 6:
+            error = "Новый пароль: минимум 6 символов."
+        elif new_password != new_password2:
+            error = "Новые пароли не совпадают."
+        else:
+            auth.set_password(user["id"], new_password)
+            msg = "Пароль изменён."
+    return render(request, "account.html", msg=msg, error=error)
+
+
+# ---------- админка ----------
+
+@app.get("/admin")
+def admin_page(request: Request, msg: str = "", err: str = ""):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    return render(request, "admin.html", users=auth.list_users(),
+                  msg=msg or None, err=err or None)
+
+
+@app.post("/admin/users/add")
+def admin_add_user(request: Request, username: str = Form(""), password: str = Form(""),
+                   role: str = Form("user"), csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
+    username = username.strip()
+    if not (3 <= len(username) <= 32) or any(ch.isspace() for ch in username):
+        return _admin_redirect(err="Имя: от 3 до 32 символов, без пробелов.")
+    if len(password) < 6:
+        return _admin_redirect(err="Пароль: минимум 6 символов.")
+    if auth.get_user_by_username(username):
+        return _admin_redirect(err="Такое имя уже занято.")
+    auth.create_user(username, password, role if role in auth.ROLES else "user")
+    return _admin_redirect(msg=f"Пользователь {username} добавлен.")
+
+
+@app.post("/admin/users/{user_id}/role")
+def admin_user_role(request: Request, user_id: int, role: str = Form("user"),
+                    csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
+    target = auth.get_user(user_id)
+    if not target:
+        return _admin_redirect(err="Пользователь не найден.")
+    if role not in auth.ROLES:
+        return _admin_redirect(err="Некорректная роль.")
+    if target["role"] == "admin" and role != "admin" and auth.count_admins() <= 1:
+        return _admin_redirect(err="Нельзя снять роль с последнего администратора.")
+    auth.set_role(user_id, role)
+    return _admin_redirect(msg=f"Роль пользователя {target['username']} изменена.")
+
+
+@app.post("/admin/users/{user_id}/password")
+def admin_user_password(request: Request, user_id: int, password: str = Form(""),
+                        csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
+    target = auth.get_user(user_id)
+    if not target:
+        return _admin_redirect(err="Пользователь не найден.")
+    if len(password) < 6:
+        return _admin_redirect(err="Пароль: минимум 6 символов.")
+    auth.set_password(user_id, password)
+    if user_id != user["id"]:
+        auth.delete_user_sessions(user_id)
+    return _admin_redirect(msg=f"Пароль пользователя {target['username']} изменён.")
+
+
+@app.post("/admin/users/{user_id}/delete")
+def admin_user_delete(request: Request, user_id: int, csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
+    target = auth.get_user(user_id)
+    if not target:
+        return _admin_redirect(err="Пользователь не найден.")
+    if user_id == user["id"]:
+        return _admin_redirect(err="Нельзя удалить собственную учётную запись.")
+    if target["role"] == "admin" and auth.count_admins() <= 1:
+        return _admin_redirect(err="Нельзя удалить последнего администратора.")
+    auth.delete_user(user_id)
+    return _admin_redirect(msg=f"Пользователь {target['username']} удалён.")
+
+
+@app.post("/admin/settings")
+def admin_settings(request: Request, csrf: str = Form(""), registration_enabled: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return _admin_redirect(err="Сессия устарела, попробуйте ещё раз.")
+    auth.set_setting("registration_enabled", "1" if registration_enabled == "1" else "0")
+    return _admin_redirect(msg="Настройки сохранены.")
+
+
+# ---------- библиотека ----------
 
 @app.get("/")
 def home(request: Request, page: int = 1):
@@ -137,7 +402,10 @@ MEDIA_TYPES = {
 
 @app.get("/read/{book_id}")
 def read_page(request: Request, book_id: int, fmt: str = ""):
-    """Страница чтения: EPUB через epub.js, PDF через встроенный viewer."""
+    """Страница чтения: EPUB через epub.js, PDF через встроенный viewer. Только для вошедших."""
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
     book = calibre_db.get_book(book_id)
     if not book:
         raise HTTPException(status_code=404, detail="Книга не найдена")
@@ -151,8 +419,11 @@ def read_page(request: Request, book_id: int, fmt: str = ""):
 
 
 @app.get("/file/{book_id}/{fmt}")
-def file_inline(book_id: int, fmt: str):
-    """Файл книги inline (для ридера и iframe), без скачивания."""
+def file_inline(request: Request, book_id: int, fmt: str):
+    """Файл книги inline (для ридера и iframe), без скачивания. Только для вошедших."""
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
     p = calibre_db.format_info(book_id, fmt)
     if not p:
         raise HTTPException(status_code=404, detail="Файл не найден")
@@ -168,7 +439,10 @@ def cover(book_id: int):
 
 
 @app.get("/download/{book_id}/{fmt}")
-def download(book_id: int, fmt: str):
+def download(request: Request, book_id: int, fmt: str):
+    user = current_user(request)
+    if not user:
+        return login_redirect(request)
     p = calibre_db.format_info(book_id, fmt)
     if not p:
         raise HTTPException(status_code=404, detail="Формат не найден")

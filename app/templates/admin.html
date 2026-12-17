@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Админка · {{ app_name }}{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold tracking-tight">Админка</h1>
+
+{% if msg %}
+<div role="status" class="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{{ msg }}</div>
+{% endif %}
+{% if err %}
+<div role="alert" class="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{{ err }}</div>
+{% endif %}
+
+<section class="mt-8" aria-labelledby="users-title">
+  <h2 id="users-title" class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Пользователи ({{ users|length }})</h2>
+  <ul class="mt-3 space-y-2">
+    {% for u in users %}
+    <li class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-medium">{{ u.username }}</span>
+        {% if u.role == 'admin' %}
+        <span class="rounded-full bg-brand-500/15 px-2 py-0.5 text-xs text-brand-300">админ</span>
+        {% else %}
+        <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400">пользователь</span>
+        {% endif %}
+        {% if u.id == user.id %}<span class="text-xs text-zinc-500">это вы</span>{% endif %}
+      </div>
+      <div class="mt-2.5 flex flex-wrap items-center gap-2">
+        {% if u.id != user.id %}
+        <form method="post" action="/admin/users/{{ u.id }}/role" class="flex">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="role" value="{{ 'user' if u.role == 'admin' else 'admin' }}">
+          <button type="submit"
+                  class="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-brand-500/50 hover:text-white">
+            {{ 'Сделать пользователем' if u.role == 'admin' else 'Сделать админом' }}
+          </button>
+        </form>
+        {% endif %}
+        <form method="post" action="/admin/users/{{ u.id }}/password" class="flex items-center gap-1.5">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label for="pw-{{ u.id }}" class="sr-only">Новый пароль для {{ u.username }}</label>
+          <input id="pw-{{ u.id }}" name="password" type="password" required minlength="6" placeholder="Новый пароль"
+                 class="w-36 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-xs transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+          <button type="submit"
+                  class="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-brand-500/50 hover:text-white">Сбросить пароль</button>
+        </form>
+        {% if u.id != user.id %}
+        <form method="post" action="/admin/users/{{ u.id }}/delete" class="flex"
+              onsubmit="return confirm('Удалить пользователя {{ u.username }}?')">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit"
+                  class="rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs text-red-300 transition hover:bg-red-500/10">Удалить</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="mt-10" aria-labelledby="add-user-title">
+  <h2 id="add-user-title" class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Добавить пользователя</h2>
+  <form method="post" action="/admin/users/add" class="mt-3 flex flex-wrap items-end gap-3">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div>
+      <label for="new-username" class="block text-xs text-zinc-500">Имя</label>
+      <input id="new-username" name="username" required minlength="3" maxlength="32"
+             class="mt-1 w-40 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+    <div>
+      <label for="new-password" class="block text-xs text-zinc-500">Пароль</label>
+      <input id="new-password" name="password" type="password" required minlength="6"
+             class="mt-1 w-44 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+    </div>
+    <div>
+      <label for="new-role" class="block text-xs text-zinc-500">Роль</label>
+      <select id="new-role" name="role"
+              class="mt-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-2 text-sm text-zinc-200 transition focus:border-brand-500">
+        <option value="user">Пользователь</option>
+        <option value="admin">Админ</option>
+      </select>
+    </div>
+    <button type="submit"
+            class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-500">Добавить</button>
+  </form>
+</section>
+
+<section class="mt-10" aria-labelledby="settings-title">
+  <h2 id="settings-title" class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Настройки</h2>
+  <form method="post" action="/admin/settings" class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="flex cursor-pointer items-center gap-2 text-zinc-300">
+      <input type="checkbox" name="registration_enabled" value="1"{% if registration_enabled %} checked{% endif %}
+             class="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-brand-600">
+      Разрешить самостоятельную регистрацию
+    </label>
+    <button type="submit"
+            class="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition hover:border-brand-500/50 hover:text-white">Сохранить</button>
+  </form>
+</section>
+{% endblock %}
