@@ -7,7 +7,7 @@
 #    curl -fsSL https://raw.githubusercontent.com/homekelt-ru/biblio/main/install.sh | sudo bash -s -- --library /var/calibre
 #
 #  Или локально:
-#    sudo ./install.sh --library /var/calibre [--port 8084] [--dir /opt/biblio] [--yes]
+#    sudo ./install.sh --library /var/calibre [--port 8084] [--dir /opt/calibre] [--yes]
 # =============================================================================
 set -euo pipefail
 
