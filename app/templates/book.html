@@ -97,11 +97,21 @@
     {% endif %}
 
     {% if user and user.role == 'admin' %}
-    <div class="mt-4">
+    <div class="mt-4 flex flex-wrap items-center gap-2">
       <a href="/book/{{ book.id }}/edit"
          class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-brand-500/50 hover:text-white">
         <span aria-hidden="true">✏</span> Редактировать метаданные
       </a>
+      {% for t in convert_targets %}
+      <form method="post" action="/book/{{ book.id }}/convert">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="target" value="{{ t }}">
+        <button type="submit"
+                class="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-brand-500/50 hover:text-white">
+          <span aria-hidden="true">⇄</span> Конвертировать в {{ t }}
+        </button>
+      </form>
+      {% endfor %}
     </div>
     {% endif %}
 

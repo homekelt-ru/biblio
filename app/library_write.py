@@ -5,11 +5,15 @@
 """
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 import uuid
 from datetime import datetime, timezone
 
 from . import calibre_db
+
+CONVERT_TARGETS = ("EPUB", "PDF", "MOBI", "AZW3")
 
 BOOK_EXTS = {
     "epub", "pdf", "fb2", "mobi", "azw3", "azw", "djvu", "txt", "cbz", "cbr",
@@ -119,6 +123,67 @@ def add_book(fileobj, filename: str, title: str = "", author: str = "") -> int:
         raise
     finally:
         con.close()
+
+
+def ebook_convert_bin():
+    """Путь к Calibre ebook-convert (env EBOOK_CONVERT, PATH, /usr/bin, /opt/calibre)."""
+    candidates = [os.environ.get("EBOOK_CONVERT"), shutil.which("ebook-convert"),
+                  "/usr/bin/ebook-convert", "/opt/calibre/ebook-convert"]
+    for cand in candidates:
+        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
+def convert_book(book_id: int, target: str) -> str:
+    """Конвертировать книгу в target через ebook-convert и добавить формат в metadata.db."""
+    target = (target or "").upper()
+    if target not in CONVERT_TARGETS:
+        raise ValueError("Неподдерживаемый целевой формат")
+    binpath = ebook_convert_bin()
+    if not binpath:
+        raise ValueError("ebook-convert не установлен в системе/контейнере")
+    book = calibre_db.get_book(book_id)
+    if not book:
+        raise ValueError("Книга не найдена")
+    sources = [f for f in book["formats"] if f["format"] != target]
+    if not sources:
+        raise ValueError("Нет исходного формата для конвертации")
+    src = sources[0]
+    srcpath = calibre_db.format_info(book_id, src["format"])
+    if not srcpath:
+        raise ValueError("Файл исходного формата не найден на диске")
+    book_dir = calibre_db.book_dir(book_id)
+    # если исходный файл называется как целевой — добавим суффикс к имени
+    outname = f"{safe_name(book['title'])}.{target.lower()}"
+    outpath = os.path.join(book_dir, outname)
+    if os.path.abspath(outpath) == os.path.abspath(srcpath):
+        outname = f"{safe_name(book['title'])}-{target.lower()}.{target.lower()}"
+        outpath = os.path.join(book_dir, outname)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    try:
+        res = subprocess.run([binpath, srcpath, outpath], capture_output=True, text=True,
+                             timeout=600, env=env)
+    except subprocess.TimeoutExpired:
+        raise ValueError("Конвертация заняла слишком долго")
+    except OSError as e:
+        raise ValueError(f"Не удалось запустить ebook-convert: {e}")
+    if res.returncode != 0 or not os.path.isfile(outpath):
+        lines = (res.stderr or res.stdout or "").strip().splitlines()
+        raise ValueError("Ошибка конвертации: " + (lines[-1][:200] if lines else "неизвестно"))
+    size = os.path.getsize(outpath)
+    con = _conn()
+    try:
+        con.execute("DELETE FROM data WHERE book = ? AND format = ?", (book_id, target))
+        con.execute("INSERT INTO data (book, format, uncompressed_size, name) VALUES (?,?,?,?)",
+                    (book_id, target, size, outname))
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+    return outname
 
 
 def update_book(book_id: int, *, title: str, authors, series: str = "", series_index=None,

@@ -1,15 +1,16 @@
 """Biblio — свой аналог Calibre-Web. FastAPI + Jinja2 + Tailwind (тёмная тема)."""
+import base64
 import hmac
 import os
 import secrets
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import auth, calibre_db, library_write
+from . import auth, calibre_db, library_write, opds
 
 APP_NAME = os.environ.get("APP_NAME", "Biblio")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -57,7 +58,31 @@ templates.env.filters["filesize"] = _filesize
 # ---------- авторизация / CSRF ----------
 
 def current_user(request: Request):
-    return auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+    user = auth.session_user(request.cookies.get(auth.SESSION_COOKIE))
+    if user:
+        return user
+    # HTTP Basic — для OPDS-клиентов и скриптов
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("basic "):
+        try:
+            raw = base64.b64decode(header[6:].strip()).decode("utf-8")
+            username, _, password = raw.partition(":")
+            row = auth.get_user_by_username(username.strip())
+            if row and auth.verify_password(password, row["password_hash"]):
+                return {"id": row["id"], "username": row["username"], "role": row["role"],
+                        "csrf": "", "token": ""}
+        except Exception:
+            pass
+    return None
+
+
+def unauth(request: Request):
+    """Нет входа: 401 с Basic-челленджем, если клиент просил авторизацию (OPDS), иначе редирект."""
+    if request.headers.get("authorization"):
+        return Response(status_code=401,
+                        headers={"WWW-Authenticate": 'Basic realm="Biblio"'},
+                        content="Требуется авторизация")
+    return login_redirect(request)
 
 
 def login_redirect(request: Request):
@@ -353,8 +378,13 @@ def book_page(request: Request, book_id: int, msg: str = ""):
     if user:
         my_shelves = auth.list_shelves(user["id"])
         book_shelf_ids = auth.user_shelf_book_ids(user["id"], book_id)
+    convert_targets = []
+    if user and user["role"] == "admin" and book["formats"] and library_write.ebook_convert_bin():
+        have = {f["format"] for f in book["formats"]}
+        convert_targets = [t for t in ("EPUB", "PDF") if t not in have]
     return render(request, "book.html", book=book, msg=msg or None,
-                  my_shelves=my_shelves, book_shelf_ids=book_shelf_ids)
+                  my_shelves=my_shelves, book_shelf_ids=book_shelf_ids,
+                  convert_targets=convert_targets)
 
 
 # ---------- загрузка книги и редактирование метаданных (админ) ----------
@@ -551,7 +581,7 @@ def read_page(request: Request, book_id: int, fmt: str = ""):
     """Страница чтения: EPUB через epub.js, PDF через встроенный viewer. Только для вошедших."""
     user = current_user(request)
     if not user:
-        return login_redirect(request)
+        return unauth(request)
     book = calibre_db.get_book(book_id)
     if not book:
         raise HTTPException(status_code=404, detail="Книга не найдена")
@@ -569,7 +599,7 @@ def file_inline(request: Request, book_id: int, fmt: str):
     """Файл книги inline (для ридера и iframe), без скачивания. Только для вошедших."""
     user = current_user(request)
     if not user:
-        return login_redirect(request)
+        return unauth(request)
     p = calibre_db.format_info(book_id, fmt)
     if not p:
         raise HTTPException(status_code=404, detail="Файл не найден")
@@ -588,9 +618,101 @@ def cover(book_id: int):
 def download(request: Request, book_id: int, fmt: str):
     user = current_user(request)
     if not user:
-        return login_redirect(request)
+        return unauth(request)
     p = calibre_db.format_info(book_id, fmt)
     if not p:
         raise HTTPException(status_code=404, detail="Формат не найден")
     return FileResponse(p, filename=os.path.basename(p),
                         media_type="application/octet-stream")
+
+
+# ---------- OPDS-каталог (для ридеров) ----------
+
+@app.get("/opds")
+def opds_root(request: Request):
+    return Response(content=opds.navigation_feed(request), media_type=opds.NAV_TYPE)
+
+
+@app.get("/opds/books")
+def opds_books(request: Request, page: int = 1):
+    page = max(page, 1)
+    rows = calibre_db.recent_books(PER_PAGE + 1, (page - 1) * PER_PAGE)
+    has_more = len(rows) > PER_PAGE
+    books = [calibre_db.get_book(r["id"]) for r in rows[:PER_PAGE]]
+    return Response(content=opds.acquisition_feed(request, "Все книги", "opds-books",
+                                                  "/opds/books", books, page, has_more),
+                    media_type=opds.ACQ_TYPE)
+
+
+@app.get("/opds/search")
+def opds_search(request: Request, q: str = "", page: int = 1):
+    page = max(page, 1)
+    if not q:
+        return Response(content=opds.search_feed(request, "", [], 1, False),
+                        media_type=opds.ACQ_TYPE)
+    rows = calibre_db.search_books(q, PER_PAGE + 1, (page - 1) * PER_PAGE)
+    has_more = len(rows) > PER_PAGE
+    books = [calibre_db.get_book(r["id"]) for r in rows[:PER_PAGE]]
+    return Response(content=opds.search_feed(request, q, books, page, has_more),
+                    media_type=opds.ACQ_TYPE)
+
+
+@app.get("/opds/authors")
+def opds_authors(request: Request):
+    entries = [(a["name"], f"{a['cnt']} книг(а)", f"/opds/authors/{a['id']}",
+                f"urn:uuid:biblio-opds-author-{a['id']}") for a in calibre_db.list_authors()]
+    return Response(content=opds.nav_feed(request, "Авторы", "/opds/authors", entries,
+                                          "opds-authors"),
+                    media_type=opds.NAV_TYPE)
+
+
+@app.get("/opds/authors/{author_id}")
+def opds_author(request: Request, author_id: int):
+    author = calibre_db.get_author(author_id)
+    if not author:
+        raise HTTPException(status_code=404, detail="Автор не найден")
+    books = [calibre_db.get_book(r["id"]) for r in calibre_db.books_by_author(author_id)]
+    return Response(content=opds.acquisition_feed(request, author["name"],
+                                                  f"opds-author-{author_id}",
+                                                  f"/opds/authors/{author_id}", books),
+                    media_type=opds.ACQ_TYPE)
+
+
+@app.get("/opds/series")
+def opds_series(request: Request):
+    entries = [(s["name"], f"{s['cnt']} книг(а)", f"/opds/series/{s['id']}",
+                f"urn:uuid:biblio-opds-series-{s['id']}") for s in calibre_db.list_series()]
+    return Response(content=opds.nav_feed(request, "Серии", "/opds/series", entries,
+                                          "opds-series"),
+                    media_type=opds.NAV_TYPE)
+
+
+@app.get("/opds/series/{series_id}")
+def opds_series_books(request: Request, series_id: int):
+    s = calibre_db.get_series(series_id)
+    if not s:
+        raise HTTPException(status_code=404, detail="Серия не найдена")
+    books = [calibre_db.get_book(r["id"]) for r in calibre_db.books_by_series(series_id)]
+    return Response(content=opds.acquisition_feed(request, s["name"],
+                                                  f"opds-series-{series_id}",
+                                                  f"/opds/series/{series_id}", books),
+                    media_type=opds.ACQ_TYPE)
+
+
+# ---------- конвертация (Calibre ebook-convert) ----------
+
+@app.post("/book/{book_id}/convert")
+def convert_submit(request: Request, book_id: int, target: str = Form("EPUB"),
+                   csrf: str = Form("")):
+    user, resp = require_admin(request)
+    if resp:
+        return resp
+    if not check_csrf(request, user, csrf):
+        return RedirectResponse(f"/book/{book_id}?msg=" + quote("Сессия устарела, попробуйте ещё раз."),
+                                status_code=303)
+    try:
+        library_write.convert_book(book_id, target)
+        msg = f"Готово: добавлен формат {target.upper()}."
+    except ValueError as e:
+        msg = str(e)
+    return RedirectResponse(f"/book/{book_id}?msg=" + quote(msg), status_code=303)
