@@ -132,6 +132,9 @@
       }
 
       rendition.on("relocated", function (loc) {
+        var pb = $("prevBtn"), nb = $("nextBtn");
+        if (pb) pb.disabled = !!loc.atStart;
+        if (nb) nb.disabled = !!loc.atEnd;
         var start = loc.start || {};
         var cfi = cfiOf(start);
         var pct = null;
@@ -171,6 +174,9 @@
     var zp = $("zonePrev"), zn = $("zoneNext");
     if (zp) zp.addEventListener("click", prev);
     if (zn) zn.addEventListener("click", next);
+    var bp = $("prevBtn"), bn = $("nextBtn");
+    if (bp) bp.addEventListener("click", prev);
+    if (bn) bn.addEventListener("click", next);
 
     document.addEventListener("keydown", function (e) {
       if (e.key === "ArrowLeft") prev();

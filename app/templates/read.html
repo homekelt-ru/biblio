@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ book.title }} · Чтение</title>
   <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    /* подсказка-стрелка при наведении на зоны листания */
+    #zonePrev::after, #zoneNext::after {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      font-size: 2.25rem; line-height: 1; color: rgba(161, 161, 170, 0);
+      transition: color .2s; pointer-events: none; user-select: none;
+    }
+    #zonePrev::after { content: "‹"; left: 8px; }
+    #zoneNext::after { content: "›"; right: 8px; }
+    #zonePrev:hover::after, #zoneNext:hover::after,
+    #zonePrev:focus-visible::after, #zoneNext:focus-visible::after {
+      color: rgba(161, 161, 170, .65);
+    }
+    @media (hover: none) { #zonePrev::after, #zoneNext::after { display: none; } }
+  </style>
 </head>
 <body class="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100 antialiased">
 
@@ -27,6 +42,11 @@
       {% endif %}
 
       {% if fmt in ('EPUB', 'FB2') %}
+      <button id="prevBtn" type="button" aria-label="Предыдущая страница" title="Предыдущая страница (←)"
+              class="grid h-9 w-9 place-items-center rounded-lg text-lg text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-default disabled:opacity-25 disabled:hover:bg-transparent sm:h-8 sm:w-8">‹</button>
+      <button id="nextBtn" type="button" aria-label="Следующая страница" title="Следующая страница (→)"
+              class="grid h-9 w-9 place-items-center rounded-lg text-lg text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-default disabled:opacity-25 disabled:hover:bg-transparent sm:h-8 sm:w-8">›</button>
+      <span class="mx-1 hidden h-5 w-px bg-zinc-800 sm:inline-block" aria-hidden="true"></span>
       <button id="tocBtn" type="button" aria-label="Оглавление" title="Оглавление"
               class="grid h-9 w-9 place-items-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:h-8 sm:w-8">☰</button>
       <label for="themeSel" class="sr-only">Тема чтения</label>
