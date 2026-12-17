@@ -26,7 +26,7 @@
       </div>
       {% endif %}
 
-      {% if fmt == 'EPUB' %}
+      {% if fmt in ('EPUB', 'FB2') %}
       <button id="tocBtn" type="button" aria-label="Оглавление" title="Оглавление"
               class="grid h-9 w-9 place-items-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 sm:h-8 sm:w-8">☰</button>
       <label for="themeSel" class="sr-only">Тема чтения</label>
@@ -48,7 +48,7 @@
   <div class="relative min-h-0 flex-1">
     {% if fmt == 'PDF' %}
       <iframe src="/file/{{ book.id }}/PDF" class="h-full w-full" title="PDF — {{ book.title }}"></iframe>
-    {% elif fmt == 'EPUB' %}
+    {% elif fmt in ('EPUB', 'FB2') %}
       <div id="viewer" class="h-full w-full"></div>
       <div id="loading" class="pointer-events-none absolute inset-0 flex items-center justify-center">
         <div class="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/95 px-4 py-3 text-sm text-zinc-400 shadow-2xl">
@@ -76,10 +76,11 @@
     {% endif %}
   </div>
 
-  {% if fmt == 'EPUB' %}
+  {% if fmt in ('EPUB', 'FB2') %}
+  {% set src_url = '/file/' ~ book.id ~ '/' ~ fmt ~ ('?epub=1' if fmt == 'FB2' else '') %}
   <script src="/static/vendor/jszip.min.js"></script>
   <script src="/static/vendor/epub.min.js"></script>
-  <script>window.BIBLIO_READER = {{ {"bookId": book.id, "fmt": fmt, "title": book.title, "authors": book.authors|map(attribute='name')|join(', ')}|tojson }};</script>
+  <script>window.BIBLIO_READER = {{ {"bookId": book.id, "fmt": fmt, "reader": True, "src": src_url, "title": book.title, "authors": book.authors|map(attribute='name')|join(', ')}|tojson }};</script>
   <script src="/static/js/reader.js"></script>
   {% endif %}
 </body>

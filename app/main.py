@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
 
-from . import auth, backup, calibre_db, library_write, opds
+from . import auth, backup, calibre_db, fb2, library_write, opds
 
 APP_NAME = os.environ.get("APP_NAME", "Biblio")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -617,9 +617,14 @@ def read_page(request: Request, book_id: int, fmt: str = ""):
     if not book:
         raise HTTPException(status_code=404, detail="Книга не найдена")
     formats = sorted(f["format"] for f in book["formats"])
-    if not fmt:
-        fmt = "EPUB" if "EPUB" in formats else ("PDF" if "PDF" in formats else (formats[0] if formats else ""))
     fmt = fmt.upper()
+    if not fmt:
+        for candidate in ("EPUB", "PDF", "FB2"):
+            if candidate in formats:
+                fmt = candidate
+                break
+        else:
+            fmt = formats[0] if formats else ""
     if fmt not in formats:
         raise HTTPException(status_code=404, detail="Формат не найден")
     return render(request, "read.html", book=book, fmt=fmt, formats=formats)
@@ -634,6 +639,15 @@ def file_inline(request: Request, book_id: int, fmt: str):
     p = calibre_db.format_info(book_id, fmt)
     if not p:
         raise HTTPException(status_code=404, detail="Файл не найден")
+    if fmt.upper() == "FB2" and request.query_params.get("epub") == "1":
+        # FB2 → EPUB на лету, чтобы читать его тем же epub.js-ридером
+        try:
+            with open(p, "rb") as f:
+                raw = f.read()
+            data = fb2.fb2_to_epub(raw)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        return Response(content=data, media_type="application/epub+zip")
     return FileResponse(p, media_type=MEDIA_TYPES.get(fmt.upper(), "application/octet-stream"))
 
 

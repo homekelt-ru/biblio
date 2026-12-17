@@ -28,13 +28,14 @@
     if (!v) return;
     v.innerHTML =
       '<div class="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-zinc-400">' +
-      '<span>Не удалось открыть книгу EPUB.</span>' +
+      '<span>Не удалось открыть книгу.</span>' +
       (detail ? '<span class="max-w-md break-words text-xs text-zinc-600">' + String(detail).replace(/</g, "&lt;") + '</span>' : '') +
       '<a class="mt-1 text-violet-400 underline" href="/book/' + cfg.bookId + '">← К книге</a></div>';
   }
 
   /* PDF обрабатывает iframe браузера — здесь делать нечего */
-  if (cfg.fmt !== "EPUB") return;
+  if (!cfg.reader) return;
+  var SRC_URL = cfg.src || ("/file/" + cfg.bookId + "/EPUB");
 
   var FONT_STEPS = ["80%", "90%", "100%", "115%", "135%"];
   var fontIdx = Math.max(0, FONT_STEPS.indexOf(localStorage.getItem("biblio.font") || "100%"));
@@ -78,7 +79,7 @@
   async function init() {
     var data;
     try {
-      var resp = await fetch("/file/" + cfg.bookId + "/EPUB");
+      var resp = await fetch(SRC_URL);
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       data = await resp.arrayBuffer();
     } catch (e) {

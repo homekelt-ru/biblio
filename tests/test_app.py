@@ -1,6 +1,7 @@
 import base64
 import io
 import tarfile
+import zipfile
 
 from conftest import csrf_from
 
@@ -257,6 +258,29 @@ def test_convert_button_hidden_without_calibre(app_client):
     c = app_client
     c.login("admin", "admin123")
     assert "Конвертировать в" not in c.get("/book/2").text
+
+
+def test_fb2_reader_and_epub_conversion(app_client):
+    c = app_client
+    c.login("admin", "admin123")
+    r = c.get("/read/2")
+    assert r.status_code == 200
+    assert 'id="viewer"' in r.text and "epub.min.js" in r.text
+    assert "/file/2/FB2?epub=1" in r.text
+
+    r = c.get("/file/2/FB2", params={"epub": "1"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/epub+zip")
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    names = z.namelist()
+    assert names[0] == "mimetype" and z.read("mimetype") == b"application/epub+zip"
+    xhtml = " ".join(z.read(n).decode("utf-8") for n in names if n.endswith(".xhtml"))
+    assert "Первый абзац" in xhtml and "Глава 1" in xhtml
+    opf = z.read("OEBPS/content.opf").decode("utf-8")
+    assert "Тёмная материя" in opf and "Иван Петров" in opf
+
+    r = c.get("/download/2/FB2")
+    assert r.status_code == 200 and b"FictionBook" in r.content
+    assert "Читать FB2" in c.get("/book/2").text
 
 
 def test_public_access_setting(app_client):

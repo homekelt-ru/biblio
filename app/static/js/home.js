@@ -31,7 +31,8 @@
   row.innerHTML = items.slice(0, 6).map(function (it) {
     var p = it.pos;
     var pct = p.pct != null ? p.pct : 0;
-    return '<a href="/read/' + encodeURIComponent(it.id) + '" ' +
+    return '<a href="/read/' + encodeURIComponent(it.id) +
+      (p.fmt ? '?fmt=' + encodeURIComponent(p.fmt) : '') + '" ' +
       'class="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 transition hover:border-brand-500/50 hover:bg-zinc-900">' +
       '<span class="relative h-16 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-800">' +
       '<img src="/cover/' + encodeURIComponent(it.id) + '" alt="" loading="lazy" class="h-full w-full object-cover" onerror="this.remove()">' +

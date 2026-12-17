@@ -11,6 +11,16 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_DB = ROOT / "tools" / "empty_metadata.db"
 
+FB2_SAMPLE = """<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description><title-info><genre>sf</genre>
+<author><first-name>Иван</first-name><last-name>Петров</last-name></author>
+<book-title>Тёмная материя</book-title><lang>ru</lang></title-info></description>
+<body><title><p>Тёмная материя</p></title>
+<section><title><p>Глава 1</p></title><p>Первый абзац.</p><p>Второй абзац.</p></section>
+<section><title><p>Глава 2</p></title><p>Ещё абзац.</p></section>
+</body></FictionBook>"""
+
 
 def build_library(lib: Path):
     """Создаёт временную Calibre-библиотеку: metadata.db из шаблона + 2 книги."""
@@ -45,7 +55,8 @@ def build_library(lib: Path):
         d = lib / rel
         d.mkdir(parents=True, exist_ok=True)
         for n in names:
-            (d / n).write_bytes(b"dummy-book-content")
+            content = FB2_SAMPLE.encode("utf-8") if n.endswith(".fb2") else b"dummy-book-content"
+            (d / n).write_bytes(content)
 
 
 def csrf_from(text: str) -> str:
