@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ book.title }} · Чтение</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100 antialiased">
+
+  <header class="flex h-12 shrink-0 items-center gap-3 border-b border-zinc-800 bg-zinc-950/90 px-3 sm:px-4">
+    <a href="/book/{{ book.id }}"
+       class="shrink-0 rounded-lg px-2 py-1 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">← К книге</a>
+    <div class="min-w-0 truncate text-sm font-medium">{{ book.title }}</div>
+
+    <div class="ml-auto flex shrink-0 items-center gap-1.5">
+      {% if formats|length > 1 %}
+      <div class="mr-2 flex items-center gap-1">
+        {% for f in formats %}
+        <a href="/read/{{ book.id }}?fmt={{ f }}"
+           class="rounded-md px-2 py-1 text-xs font-semibold transition
+                  {% if f == fmt %}bg-violet-600 text-white{% else %}bg-zinc-800 text-zinc-400 hover:text-zinc-200{% endif %}">{{ f }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if fmt == 'EPUB' %}
+      <button id="tocBtn" title="Оглавление"
+              class="rounded-lg px-2 py-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">☰</button>
+      <select id="themeSel" title="Тема"
+              class="rounded-lg border border-zinc-800 bg-zinc-900 px-1.5 py-1 text-xs text-zinc-300">
+        <option value="dark">Тёмная</option>
+        <option value="sepia">Сепия</option>
+        <option value="light">Светлая</option>
+      </select>
+      <button id="fontMinus" title="Меньше шрифт"
+              class="rounded-lg px-2 py-1 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">A−</button>
+      <button id="fontPlus" title="Больше шрифт"
+              class="rounded-lg px-2 py-1 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100">A+</button>
+      <span id="progress" class="w-9 text-right text-xs text-zinc-500"></span>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="relative min-h-0 flex-1">
+    {% if fmt == 'PDF' %}
+      <iframe src="/file/{{ book.id }}/PDF" class="h-full w-full" title="PDF"></iframe>
+    {% elif fmt == 'EPUB' %}
+      <div id="viewer" class="h-full w-full"></div>
+      <button id="zonePrev" class="absolute left-0 top-0 z-10 h-full w-1/4 outline-none" aria-label="Предыдущая страница"></button>
+      <button id="zoneNext" class="absolute right-0 top-0 z-10 h-full w-1/4 outline-none" aria-label="Следующая страница"></button>
+      <aside id="toc"
+             class="absolute left-0 top-0 z-20 h-full w-72 max-w-[80%] -translate-x-full overflow-y-auto border-r border-zinc-800 bg-zinc-950/95 p-3 backdrop-blur transition-transform">
+        <div class="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">Оглавление</div>
+        <nav id="tocContent"></nav>
+      </aside>
+    {% else %}
+      <div class="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+        <div class="text-5xl">📥</div>
+        <p class="text-zinc-400">Для формата {{ fmt }} нет браузерного ридера.</p>
+        <a href="/download/{{ book.id }}/{{ fmt }}"
+           class="rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-500">
+          Скачать {{ fmt }}
+        </a>
+        <p class="max-w-md text-xs text-zinc-600">В Фазе 5 добавим конвертацию в EPUB/PDF — тогда такие книги тоже станут читаемыми.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if fmt == 'EPUB' %}
+  <script src="/static/vendor/jszip.min.js"></script>
+  <script src="/static/vendor/epub.min.js"></script>
+  <script>window.BIBLIO_READER = {{ {"bookId": book.id, "fmt": fmt, "title": book.title, "authors": book.authors|join(', ')}|tojson }};</script>
+  <script src="/static/js/reader.js"></script>
+  {% endif %}
+</body>
+</html>

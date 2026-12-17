@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="mb-8">
+  <h1 class="text-2xl font-bold tracking-tight">Поиск</h1>
+  {% if q %}
+  <p class="mt-1 text-sm text-zinc-500">по запросу «{{ q }}» — найдено книг: {{ books|length }}</p>
+  {% else %}
+  <p class="mt-1 text-sm text-zinc-500">Введите запрос в поле сверху или здесь:</p>
+  <form action="/search" class="mt-4 flex max-w-md gap-2">
+    <input name="q" placeholder="Название или автор…" autocomplete="off"
+           class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm
+                  placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-violet-500/60">
+    <button class="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-500">Найти</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if books %}
+<section class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+  {% for b in books %}{% include "partials/book_card.html" %}{% endfor %}
+</section>
+{% include "partials/pagination.html" %}
+{% elif q %}
+<div class="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-12 text-center">
+  <div class="text-4xl">🔍</div>
+  <p class="mt-3 text-zinc-400">Ничего не найдено</p>
+</div>
+{% endif %}
+{% endblock %}

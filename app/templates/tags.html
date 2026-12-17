@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="mb-6">
+  <h1 class="text-2xl font-bold tracking-tight">Жанры и теги</h1>
+  <p class="mt-1 text-sm text-zinc-500">{{ tags|length }} шт.</p>
+</section>
+
+{% if tags %}
+<div class="flex flex-wrap gap-2">
+  {% for t in tags %}
+  <span class="rounded-full border border-zinc-800 bg-zinc-900/60 px-4 py-1.5 text-sm text-zinc-300">
+    {{ t.name }} <span class="text-zinc-500">{{ t.cnt }}</span>
+  </span>
+  {% endfor %}
+</div>
+<p class="mt-6 text-xs text-zinc-600">Страницы жанров — в следующей фазе; пока это обзор.</p>
+{% else %}
+<p class="text-zinc-500">Тегов пока нет.</p>
+{% endif %}
+{% endblock %}

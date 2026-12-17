@@ -1,0 +1,14 @@
+services:
+  biblio:
+    build: .
+    container_name: calibre-lite
+    environment:
+      - TZ=Europe/Moscow
+      - LIBRARY_PATH=/books
+      - APP_NAME=Biblio
+    volumes:
+      # ваша библиотека Calibre (папка, где лежит metadata.db) — только чтение
+      - /var/calibre:/books:ro
+    ports:
+      - "8084:8084"
+    restart: unless-stopped

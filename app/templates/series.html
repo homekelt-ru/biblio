@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="mb-6">
+  <h1 class="text-2xl font-bold tracking-tight">Серии</h1>
+  <p class="mt-1 text-sm text-zinc-500">{{ series|length }} серия(й)</p>
+</section>
+
+{% if series %}
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+  {% for s in series %}
+  <a href="/series/{{ s.id }}"
+     class="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3
+            transition hover:border-violet-500/50 hover:bg-zinc-900">
+    <span class="truncate text-sm font-medium">{{ s.name }}</span>
+    <span class="shrink-0 rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400">{{ s.cnt }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-zinc-500">Серий пока нет.</p>
+{% endif %}
+{% endblock %}

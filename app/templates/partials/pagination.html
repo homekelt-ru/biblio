@@ -1,0 +1,13 @@
+{% if page > 1 or has_more %}
+<nav class="mt-10 flex items-center justify-center gap-4 text-sm">
+  {% if page > 1 %}
+  <a href="?page={{ page - 1 }}{% if q is defined and q %}&q={{ q }}{% endif %}"
+     class="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-zinc-300 transition hover:border-violet-500/50">← Назад</a>
+  {% endif %}
+  <span class="text-zinc-500">стр. {{ page }}</span>
+  {% if has_more %}
+  <a href="?page={{ page + 1 }}{% if q is defined and q %}&q={{ q }}{% endif %}"
+     class="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-zinc-300 transition hover:border-violet-500/50">Вперёд →</a>
+  {% endif %}
+</nav>
+{% endif %}
